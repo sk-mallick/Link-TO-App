@@ -16,6 +16,8 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.ConnectivityManager;
@@ -32,6 +34,8 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.PathInterpolator;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -112,6 +116,7 @@ public class MainActivity extends AppCompatActivity {
     private String pendingGeoOrigin;
     private long lastBackPressMs = 0L;
     private long splashShownAtMs = 0L;
+    private boolean splashDismissed = false;
 
     // Fullscreen video state
     private View videoView;
@@ -207,23 +212,35 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
-        // Apply Splash customization
+        // Apply Splash customization (clean large icon only, smooth animated entry)
         splashShownAtMs = System.currentTimeMillis();
         if (splashOverlay != null) {
             if (!splashEnabled) {
                 splashOverlay.setVisibility(View.GONE);
+                splashDismissed = true;
             } else {
                 splashOverlay.setBackgroundColor(splashBgColor);
-                int splashText = Color.luminance(splashBgColor) > 0.55f ? Color.parseColor("#0C0D10") : Color.WHITE;
                 if (splashTitle != null) {
-                    splashTitle.setText(appName);
-                    splashTitle.setTextColor(splashText);
+                    splashTitle.setVisibility(View.GONE);
                 }
                 if (splashLogo != null) {
+                    try (InputStream is = getAssets().open("splash_icon.png")) {
+                        Bitmap hdLogo = BitmapFactory.decodeStream(is);
+                        if (hdLogo != null) {
+                            splashLogo.setImageBitmap(hdLogo);
+                        }
+                    } catch (Exception ignored) { }
                     splashLogo.setAlpha(0f);
-                    splashLogo.setScaleX(0.88f);
-                    splashLogo.setScaleY(0.88f);
-                    splashLogo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(350).start();
+                    splashLogo.setScaleX(0.82f);
+                    splashLogo.setScaleY(0.82f);
+                    splashLogo.animate()
+                            .alpha(1f)
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(420)
+                            .setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f))
+                            .withLayer()
+                            .start();
                 }
             }
         }
@@ -824,16 +841,33 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void hideSplashScreen() {
-        if (splashOverlay != null && splashOverlay.getVisibility() == View.VISIBLE) {
-            long elapsed = System.currentTimeMillis() - splashShownAtMs;
-            long remaining = Math.max(0L, splashDurationMs - elapsed);
-            splashOverlay.animate()
+        if (splashDismissed || splashOverlay == null || splashOverlay.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        splashDismissed = true;
+        long elapsed = System.currentTimeMillis() - splashShownAtMs;
+        long remaining = Math.max(0L, splashDurationMs - elapsed);
+        PathInterpolator easeOut = new PathInterpolator(0.22f, 1f, 0.36f, 1f);
+
+        if (splashLogo != null) {
+            splashLogo.animate()
                     .alpha(0f)
+                    .scaleX(1.06f)
+                    .scaleY(1.06f)
                     .setStartDelay(remaining)
-                    .setDuration(300)
-                    .withEndAction(() -> splashOverlay.setVisibility(View.GONE))
+                    .setDuration(320)
+                    .setInterpolator(easeOut)
+                    .withLayer()
                     .start();
         }
+        splashOverlay.animate()
+                .alpha(0f)
+                .setStartDelay(remaining)
+                .setDuration(360)
+                .setInterpolator(new DecelerateInterpolator(1.5f))
+                .withLayer()
+                .withEndAction(() -> splashOverlay.setVisibility(View.GONE))
+                .start();
     }
 
     private boolean hasPermission(String perm) {

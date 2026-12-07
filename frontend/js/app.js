@@ -1,4 +1,4 @@
-/* LinkToApp — Production UI Controller */
+/* LinkToApp — Minimalist Builder Controller */
 (() => {
   'use strict';
 
@@ -50,17 +50,6 @@
       externalLinks: true,
       enableDeepLinking: true,
     },
-    storefront: {
-      orientation: 'portrait',
-      showToolbar: false,
-      enablePullToRefresh: true,
-      pinchZoom: false,
-      progressBar: true,
-      keepScreenOn: false,
-      cacheMode: 'no_cache',
-      externalLinks: false,
-      enableDeepLinking: true,
-    },
   };
 
   function getDefaultSettings() {
@@ -105,39 +94,36 @@
       versionName: '1.0.0',
       versionCode: 1,
       description: '',
-      themeColor: '#34D399',
+      themeColor: '#10B981',
       statusBarColor: '',
-      navigationBarColor: '#0C0D10',
+      navigationBarColor: '#0F172A',
       iconUrl: '',
       detectedFavicon: '',
       iconBgColor: '',
       iconShape: 'rounded',
       splashEnabled: true,
-      splashColor: '#0C0D10',
+      splashColor: '#FFFFFF',
       splashDuration: 450,
       offlineHeading: 'No Internet Connection',
-      offlineDescription: 'Please check your Wi-Fi or mobile data connection and try again.',
-      offlineRetryText: 'Retry Connection',
+      offlineDescription: 'Please check your internet connection and try again.',
+      offlineRetryText: 'Retry',
       ...getDefaultSettings(),
     };
   }
 
   const state = {
     view: 'builder',
-    step: 1,
     settingsTab: 'general',
     previewLayer: 'live',
     previewOrientation: 'portrait',
-    previewSize: 'md',
-    previewZoom: 1,
     previewDarkSurface: false,
-    previewFullscreen: false,
-    drawerOpen: false,
+    previewExpanded: false,
 
     project: getDefaultProject(),
     savedSettingsSnapshot: null,
     userOverrides: { appName: false, packageName: false, themeColor: false, icon: false },
-    engineInfo: { instantAvailable: true, gradleAvailable: false, isServerless: false, defaultCertSha256: '' },
+    engineInfo: { instantAvailable: true, gradleAvailable: false, isServerless: false },
+    signingMeta: { certSha256: '', subjectDn: 'CN=LinkToApp', algorithm: 'RSA-2048' },
 
     lastAnalysis: null,
     analyzing: false,
@@ -148,7 +134,6 @@
     blobDownloadUrl: null,
 
     // Icon cropper state
-    rawCropSource: '',
     cropZoom: 1,
     cropPanX: 0,
     cropPanY: 0,
@@ -158,182 +143,70 @@
     cropImageObj: null,
   };
 
-  // ==================== DOM CACHE ====================
   const $ = (id) => document.getElementById(id);
   const el = {
-    navTabs: document.querySelectorAll('.nav-tab'),
-    views: { builder: $('view-builder'), apps: $('view-apps'), history: $('view-history') },
-    navAppsCount: $('navAppsCount'),
-    navHistoryCount: $('navHistoryCount'),
-    engineStatusDot: $('engineStatusDot'),
-    engineStatusText: $('engineStatusText'),
-    openDocsBtn: $('openDocsBtn'),
-    openSettingsShortcutBtn: $('openSettingsShortcutBtn'),
-    headerUnsavedDot: $('headerUnsavedDot'),
     brandHomeLink: $('brandHomeLink'),
+    openMyAppsBtn: $('openMyAppsBtn'),
+    openHeaderSettingsBtn: $('openHeaderSettingsBtn'),
+    headerUnsavedDot: $('headerUnsavedDot'),
+    views: { builder: $('view-builder'), apps: $('view-apps') },
 
-    mobileModeBtns: document.querySelectorAll('.mobile-mode-btn'),
-    workspaceConfigPane: $('workspaceConfigPane'),
-    workspacePreviewPane: $('workspacePreviewPane'),
-    mobileStickySummary: $('mobileStickySummary'),
-    mobileBuildCtaBtn: $('mobileBuildCtaBtn'),
+    mobileSwitchBtns: document.querySelectorAll('.mobile-switch-btn'),
+    configCol: $('configCol'),
+    previewCol: $('previewCol'),
 
-    importConfigBtn: $('importConfigBtn'),
-    exportConfigBtn: $('exportConfigBtn'),
-    importConfigFileInput: $('importConfigFileInput'),
-
-    stepPills: document.querySelectorAll('.step-pill'),
-    stepPanels: document.querySelectorAll('.step-panel'),
-    stepPrevBtn: $('stepPrevBtn'),
-    stepNextBtn: $('stepNextBtn'),
-    stepSettingsUnsavedDot: $('stepSettingsUnsavedDot'),
-
-    // Step 1
     urlInput: $('urlInput'),
     pasteUrlBtn: $('pasteUrlBtn'),
     clearUrlBtn: $('clearUrlBtn'),
-    analyzeBtn: $('analyzeBtn'),
-    urlValidationMsg: $('urlValidationMsg'),
-    urlConnBadge: $('urlConnBadge'),
-    exampleUrlSelect: $('exampleUrlSelect'),
-    templateSelect: $('templateSelect'),
-    metadataSkeleton: $('metadataSkeleton'),
-    detectedMetaCard: $('detectedMetaCard'),
-    syncDetectedBtn: $('syncDetectedBtn'),
-    sigTitle: $('sigTitle'),
-    sigThemeColor: $('sigThemeColor'),
-    sigHttps: $('sigHttps'),
-    sigViewport: $('sigViewport'),
-    sigManifest: $('sigManifest'),
-    sigDescription: $('sigDescription'),
+    analyseBtn: $('analyseBtn'),
+    urlStatusText: $('urlStatusText'),
+    openWebsiteDetailsBtn: $('openWebsiteDetailsBtn'),
 
-    // Step 2
-    identityIconImg: $('identityIconImg'),
-    identityIconFallback: $('identityIconFallback'),
-    identityIconBox: $('identityIconBox'),
-    identityNameText: $('identityNameText'),
-    identityVersionText: $('identityVersionText'),
-    identityPkgText: $('identityPkgText'),
-    identityColorDot: $('identityColorDot'),
-    identityColorText: $('identityColorText'),
-
+    iconPreviewTrigger: $('iconPreviewTrigger'),
+    openIconEditorBtn: $('openIconEditorBtn'),
+    mainIconFallback: $('mainIconFallback'),
+    mainIconImg: $('mainIconImg'),
     appNameInput: $('appNameInput'),
-    packageNameInput: $('packageNameInput'),
-    autoPackageBtn: $('autoPackageBtn'),
-    packageErrorMsg: $('packageErrorMsg'),
-    versionNameInput: $('versionNameInput'),
-    versionCodeInput: $('versionCodeInput'),
-    appDescriptionInput: $('appDescriptionInput'),
+    mainPackageInput: $('mainPackageInput'),
+    mainAutoPkgBtn: $('mainAutoPkgBtn'),
+    mainVersionInput: $('mainVersionInput'),
+    mainOrientationSelect: $('mainOrientationSelect'),
+    mainThemePicker: $('mainThemePicker'),
+    mainThemeDot: $('mainThemeDot'),
+    mainThemeHexLabel: $('mainThemeHexLabel'),
+    identityWarningMsg: $('identityWarningMsg'),
+    basicSettingChecks: document.querySelectorAll('[data-basic-setting]'),
+    mainToggleDark: $('mainToggleDark'),
 
-    themeColorPicker: $('themeColorPicker'),
-    themeColorHex: $('themeColorHex'),
-    statusBarColorPicker: $('statusBarColorPicker'),
-    statusBarColorHex: $('statusBarColorHex'),
-    matchStatusColorBtn: $('matchStatusColorBtn'),
-    navBarColorPicker: $('navBarColorPicker'),
-    navBarColorHex: $('navBarColorHex'),
+    openAppSettingsBtn: $('openAppSettingsBtn'),
+    openCompatModalBtn: $('openCompatModalBtn'),
+    compatDot: $('compatDot'),
+    compatSummaryText: $('compatSummaryText'),
 
-    uploadIconBtn: $('uploadIconBtn'),
-    fetchFaviconBtn: $('fetchFaviconBtn'),
-    resetIconBtn: $('resetIconBtn'),
-    iconFileInput: $('iconFileInput'),
-    iconCropCanvas: $('iconCropCanvas'),
-    previewShapeRounded: $('previewShapeRounded'),
-    previewShapeSquare: $('previewShapeSquare'),
-    previewShapeAdaptive: $('previewShapeAdaptive'),
-    shapeSegBtns: document.querySelectorAll('[data-icon-shape]'),
-    iconBgColorPicker: $('iconBgColorPicker'),
-    iconBgColorHex: $('iconBgColorHex'),
-    clearIconBgBtn: $('clearIconBgBtn'),
-    iconZoomRange: $('iconZoomRange'),
-    iconZoomValue: $('iconZoomValue'),
-    applyIconCropBtn: $('applyIconCropBtn'),
-    resetIconCropBtn: $('resetIconCropBtn'),
-
-    splashEnabledCheck: $('splashEnabledCheck'),
-    splashColorPicker: $('splashColorPicker'),
-    splashColorHex: $('splashColorHex'),
-    splashDurationRange: $('splashDurationRange'),
-    splashDurationVal: $('splashDurationVal'),
-    splashSummaryTag: $('splashSummaryTag'),
-    previewSplashBtn: $('previewSplashBtn'),
-
-    offlinePageCheck: $('offlinePageCheck'),
-    offlineHeadingInput: $('offlineHeadingInput'),
-    offlineRetryTextInput: $('offlineRetryTextInput'),
-    offlineDescriptionInput: $('offlineDescriptionInput'),
-    offlineSummaryTag: $('offlineSummaryTag'),
-    previewOfflineBtn: $('previewOfflineBtn'),
-
-    // Step 3 Settings
-    settingsDrawerBackdrop: $('settingsDrawerBackdrop'),
-    settingsShellCard: $('settingsShellCard'),
-    closeSettingsDrawerBtn: $('closeSettingsDrawerBtn'),
-    unsavedSettingsBadge: $('unsavedSettingsBadge'),
-    settingsTabs: document.querySelectorAll('.settings-tab'),
-    settingsPanes: document.querySelectorAll('.settings-pane'),
-    settingsFooterNote: $('settingsFooterNote'),
-    resetSettingsBtn: $('resetSettingsBtn'),
-    saveSettingsBtn: $('saveSettingsBtn'),
-    gradleEngineOption: $('gradleEngineOption'),
-    advancedSignerMeta: $('advancedSignerMeta'),
-    offlineNetworkCheck: $('offlineNetworkCheck'),
-
-    // Step 4 Build & Diagnostics
-    rerunCompatBtn: $('rerunCompatBtn'),
-    statPassed: $('statPassed'),
-    statWarning: $('statWarning'),
-    statFailed: $('statFailed'),
-    statUntested: $('statUntested'),
-    compatChecksList: $('compatChecksList'),
-
-    signingFingerprintSummary: $('signingFingerprintSummary'),
-    readyUrlCheck: $('readyUrlCheck'),
-    readyNameCheck: $('readyNameCheck'),
-    readyPkgCheck: $('readyPkgCheck'),
-    readyVersionCheck: $('readyVersionCheck'),
-    buildTargetSummary: $('buildTargetSummary'),
-    buildEngineSummary: $('buildEngineSummary'),
-    buildApkBtn: $('buildApkBtn'),
-
-    buildProgressCard: $('buildProgressCard'),
-    buildProgressTitle: $('buildProgressTitle'),
-    buildProgressStep: $('buildProgressStep'),
-    buildElapsedBadge: $('buildElapsedBadge'),
-    buildProgressFill: $('buildProgressFill'),
-    buildLogsPre: $('buildLogsPre'),
-
-    buildResultCard: $('buildResultCard'),
-    resultSubtitle: $('resultSubtitle'),
-    resBuildId: $('resBuildId'),
-    resCompletedAt: $('resCompletedAt'),
-    resVersion: $('resVersion'),
-    resSize: $('resSize'),
-    resSha256: $('resSha256'),
-    resultQrImg: $('resultQrImg'),
-    resultQrNote: $('resultQrNote'),
-    downloadApkBtn: $('downloadApkBtn'),
-    copyDownloadLinkBtn: $('copyDownloadLinkBtn'),
-    viewResultLogsBtn: $('viewResultLogsBtn'),
-    openInstallGuideBtn: $('openInstallGuideBtn'),
+    generateApkBtn: $('generateApkBtn'),
+    buildProgressBox: $('buildProgressBox'),
+    progressHeadingText: $('progressHeadingText'),
+    progressElapsedText: $('progressElapsedText'),
+    viewBuildLogsBtn: $('viewBuildLogsBtn'),
+    progressBarFill: $('progressBarFill'),
+    progressStageText: $('progressStageText'),
+    retryBuildBtn: $('retryBuildBtn'),
 
     // Preview
-    previewShell: $('previewShell'),
-    orientPortraitBtn: $('orientPortraitBtn'),
-    orientLandscapeBtn: $('orientLandscapeBtn'),
-    previewSizeSelect: $('previewSizeSelect'),
-    previewZoomSelect: $('previewZoomSelect'),
-    previewLayerBtns: document.querySelectorAll('[data-preview-layer]'),
-    previewThemeToggleBtn: $('previewThemeToggleBtn'),
     previewRefreshBtn: $('previewRefreshBtn'),
-    previewFullscreenBtn: $('previewFullscreenBtn'),
-    phoneDevice: $('phoneDevice'),
+    previewOrientationBtn: $('previewOrientationBtn'),
+    previewExpandBtn: $('previewExpandBtn'),
+    previewOverflowBtn: $('previewOverflowBtn'),
+    previewOverflowMenu: $('previewOverflowMenu'),
+    togglePreviewDarkBtn: $('togglePreviewDarkBtn'),
+    previewCanvas: $('previewCanvas'),
+    phoneFrame: $('phoneFrame'),
     phoneStatusBar: $('phoneStatusBar'),
-    phoneNativeToolbar: $('phoneNativeToolbar'),
-    phoneToolbarBack: $('phoneToolbarBack'),
+    phoneToolbar: $('phoneToolbar'),
     phoneToolbarTitle: $('phoneToolbarTitle'),
-    phoneToolbarRefresh: $('phoneToolbarRefresh'),
-    phoneProgressBar: $('phoneProgressBar'),
+    phoneBackBtn: $('phoneBackBtn'),
+    phoneReloadBtn: $('phoneReloadBtn'),
+    phoneLoadingBar: $('phoneLoadingBar'),
     phoneIframe: $('phoneIframe'),
     phoneStateOverlay: $('phoneStateOverlay'),
     overlayTitle: $('overlayTitle'),
@@ -351,22 +224,99 @@
     offlineSimDesc: $('offlineSimDesc'),
     offlineSimRetryBtn: $('offlineSimRetryBtn'),
     phoneNavBar: $('phoneNavBar'),
-    phoneNavBackBtn: $('phoneNavBackBtn'),
-    phoneNavHomeBtn: $('phoneNavHomeBtn'),
+    phoneSysBackBtn: $('phoneSysBackBtn'),
+    phoneSysHomeBtn: $('phoneSysHomeBtn'),
 
-    // Dashboards & Modals
-    myAppsGrid: $('myAppsGrid'),
+    expandedPreviewModal: $('expandedPreviewModal'),
+    expandedStage: $('expandedStage'),
+    expandedOrientBtn: $('expandedOrientBtn'),
+    expandedRefreshBtn: $('expandedRefreshBtn'),
+    closeExpandedPreviewBtn: $('closeExpandedPreviewBtn'),
+
+    // Settings Modal
+    appSettingsModal: $('appSettingsModal'),
+    settingsTabs: document.querySelectorAll('.settings-tab'),
+    settingsPanes: document.querySelectorAll('.settings-pane'),
+    packageNameInput: $('packageNameInput'),
+    autoPackageBtn: $('autoPackageBtn'),
+    packageErrorMsg: $('packageErrorMsg'),
+    versionNameInput: $('versionNameInput'),
+    versionCodeInput: $('versionCodeInput'),
+    appDescriptionInput: $('appDescriptionInput'),
+    openIconFromSettingsBtn: $('openIconFromSettingsBtn'),
+    themeColorPicker: $('themeColorPicker'),
+    themeColorHex: $('themeColorHex'),
+    statusBarColorPicker: $('statusBarColorPicker'),
+    statusBarColorHex: $('statusBarColorHex'),
+    matchStatusColorBtn: $('matchStatusColorBtn'),
+    navBarColorPicker: $('navBarColorPicker'),
+    navBarColorHex: $('navBarColorHex'),
+    splashEnabledCheck: $('splashEnabledCheck'),
+    splashColorPicker: $('splashColorPicker'),
+    splashColorHex: $('splashColorHex'),
+    splashDurationRange: $('splashDurationRange'),
+    splashDurationVal: $('splashDurationVal'),
+    offlineHeadingInput: $('offlineHeadingInput'),
+    offlineDescriptionInput: $('offlineDescriptionInput'),
+    offlineRetryTextInput: $('offlineRetryTextInput'),
+    gradleEngineOption: $('gradleEngineOption'),
+    systemInfoText: $('systemInfoText'),
+    signingInfoText: $('signingInfoText'),
+    exampleUrlSelect: $('exampleUrlSelect'),
+    templateSelect: $('templateSelect'),
+    importConfigBtn: $('importConfigBtn'),
+    exportConfigBtn: $('exportConfigBtn'),
+    importConfigFileInput: $('importConfigFileInput'),
+    resetSettingsBtn: $('resetSettingsBtn'),
+    saveSettingsBtn: $('saveSettingsBtn'),
+
+    // Icon Modal
+    iconCropCanvas: $('iconCropCanvas'),
+    previewShapeRounded: $('previewShapeRounded'),
+    previewShapeSquare: $('previewShapeSquare'),
+    previewShapeAdaptive: $('previewShapeAdaptive'),
+    uploadIconBtn: $('uploadIconBtn'),
+    fetchFaviconBtn: $('fetchFaviconBtn'),
+    resetIconBtn: $('resetIconBtn'),
+    iconFileInput: $('iconFileInput'),
+    shapeSegBtns: document.querySelectorAll('[data-icon-shape]'),
+    iconBgColorPicker: $('iconBgColorPicker'),
+    iconBgColorHex: $('iconBgColorHex'),
+    clearIconBgBtn: $('clearIconBgBtn'),
+    iconZoomRange: $('iconZoomRange'),
+    iconZoomValue: $('iconZoomValue'),
+    resetIconCropBtn: $('resetIconCropBtn'),
+    saveIconDialogBtn: $('saveIconDialogBtn'),
+
+    // Details / Compat / Success / Apps Modals
+    websiteDetailsBody: $('websiteDetailsBody'),
+    compatModalSubtitle: $('compatModalSubtitle'),
+    compatChecksList: $('compatChecksList'),
+    rerunCompatBtn: $('rerunCompatBtn'),
+
+    successAppIconBox: $('successAppIconBox'),
+    successAppChar: $('successAppChar'),
+    successAppImg: $('successAppImg'),
+    successAppName: $('successAppName'),
+    successAppMeta: $('successAppMeta'),
+    downloadApkBtn: $('downloadApkBtn'),
+    toggleQrBtn: $('toggleQrBtn'),
+    copyApkLinkBtn: $('copyApkLinkBtn'),
+    toggleBuildDetailsBtn: $('toggleBuildDetailsBtn'),
+    successQrSection: $('successQrSection'),
+    successQrImg: $('successQrImg'),
+    successQrNote: $('successQrNote'),
+    successDetailsSection: $('successDetailsSection'),
+    successDetailsList: $('successDetailsList'),
+    openLogsFromSuccessBtn: $('openLogsFromSuccessBtn'),
+
+    backToBuilderBtn: $('backToBuilderBtn'),
+    newAppBtn: $('newAppBtn'),
     appsSearchInput: $('appsSearchInput'),
-    appsFilterSelect: $('appsFilterSelect'),
-    appsSortSelect: $('appsSortSelect'),
-    newAppFromDashBtn: $('newAppFromDashBtn'),
-
-    historyTableBody: $('historyTableBody'),
-    historySearchInput: $('historySearchInput'),
-    historyStatusFilter: $('historyStatusFilter'),
-    refreshHistoryBtn: $('refreshHistoryBtn'),
-
+    myAppsList: $('myAppsList'),
+    appBuildsListBody: $('appBuildsListBody'),
     modalLogsPre: $('modalLogsPre'),
+
     actionModalTitle: $('actionModalTitle'),
     actionModalMessage: $('actionModalMessage'),
     actionModalInputWrap: $('actionModalInputWrap'),
@@ -378,13 +328,11 @@
 
   // ==================== HELPERS ====================
   function showToast(message, type = 'success') {
-    const toast = document.createElement('div');
-    toast.className = `toast is-${type}`;
-    toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
-    el.toastContainer.appendChild(toast);
-    setTimeout(() => {
-      toast.remove();
-    }, 3600);
+    const t = document.createElement('div');
+    t.className = `toast is-${type}`;
+    t.textContent = message;
+    el.toastContainer.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
   }
 
   function escapeHtml(str) {
@@ -422,14 +370,14 @@
     try {
       const parsed = new URL(candidate);
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        return { valid: false, reason: 'Only http:// and https:// website protocols are supported.' };
+        return { valid: false, reason: 'Use http:// or https:// website URLs.' };
       }
       if (!parsed.hostname || (!parsed.hostname.includes('.') && parsed.hostname !== 'localhost')) {
-        return { valid: false, reason: 'Enter a valid domain name (for example https://example.com).' };
+        return { valid: false, reason: 'Enter a valid domain name (e.g. https://example.com).' };
       }
       return { valid: true, url: parsed.href, hostname: parsed.hostname };
     } catch {
-      return { valid: false, reason: 'Enter a valid website URL (for example https://example.com).' };
+      return { valid: false, reason: 'Enter a valid website URL (e.g. https://example.com).' };
     }
   }
 
@@ -438,11 +386,7 @@
   }
 
   function suggestPackageName(appName, rawUrl) {
-    const cleanName = (appName || '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '')
-      .slice(0, 22);
-    let hostLabel = 'webtoapp';
+    const cleanName = (appName || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 22);
     try {
       const u = new URL(normalizeUrlInput(rawUrl));
       const parts = u.hostname.replace(/^www\./, '').split('.').filter(Boolean);
@@ -450,9 +394,7 @@
         const tld = parts[parts.length - 1].replace(/[^a-z0-9]/g, '');
         const sld = parts[parts.length - 2].replace(/[^a-z0-9]/g, '');
         if (/^[a-z]/.test(tld) && /^[a-z]/.test(sld)) {
-          hostLabel = `${tld}.${sld}`;
-          const tail = cleanName || 'app';
-          return `${hostLabel}.${tail}`.slice(0, 56);
+          return `${tld}.${sld}.${cleanName || 'app'}`.slice(0, 56);
         }
       }
     } catch { }
@@ -460,12 +402,15 @@
     return `com.webtoapp.${/^[a-z]/.test(leaf) ? leaf : 'app' + leaf}`.slice(0, 56);
   }
 
+  function extractDomain(rawUrl) {
+    try { return new URL(rawUrl).hostname.replace(/^www\./, ''); } catch { return rawUrl || ''; }
+  }
+
   function saveDraft() {
     try {
-      // Never persist sensitive or giant ephemeral objects blindly
       const copy = { ...state.project };
-      if (copy.iconUrl && copy.iconUrl.length > 250000) copy.iconUrl = '';
-      if (copy.detectedFavicon && copy.detectedFavicon.length > 250000) copy.detectedFavicon = '';
+      if (copy.iconUrl && copy.iconUrl.length > 1500000) copy.iconUrl = '';
+      if (copy.detectedFavicon && copy.detectedFavicon.length > 1500000) copy.detectedFavicon = '';
       localStorage.setItem(DRAFT_KEY, JSON.stringify(copy));
     } catch { }
   }
@@ -481,73 +426,38 @@
     } catch { }
   }
 
-  // ==================== NAVIGATION & MODALS ====================
+  function extractSettingsSnapshot(proj) {
+    const keys = [
+      'packageName', 'versionName', 'versionCode', 'description', 'themeColor', 'statusBarColor', 'navigationBarColor',
+      'iconBgColor', 'iconShape', 'splashEnabled', 'splashColor', 'splashDuration',
+      'offlineHeading', 'offlineDescription', 'offlineRetryText', ...Object.keys(getDefaultSettings()),
+    ];
+    const out = {};
+    for (const k of keys) out[k] = proj[k];
+    return JSON.stringify(out);
+  }
+
+  function updateUnsavedDot() {
+    if (!state.savedSettingsSnapshot) return;
+    const dirty = extractSettingsSnapshot(state.project) !== state.savedSettingsSnapshot;
+    el.headerUnsavedDot.classList.toggle('hidden', !dirty);
+  }
+
+  // ==================== VIEWS & MODALS ====================
   function switchView(viewName) {
     state.view = viewName;
-    el.navTabs.forEach((btn) => {
-      const active = btn.dataset.view === viewName;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-selected', String(active));
-    });
-    Object.entries(el.views).forEach(([name, node]) => {
-      if (node) node.classList.toggle('is-active', name === viewName);
-    });
+    Object.entries(el.views).forEach(([k, node]) => node.classList.toggle('is-active', k === viewName));
     if (viewName === 'apps') renderMyApps();
-    if (viewName === 'history') renderBuildHistory();
   }
 
-  function switchStep(stepNumber) {
-    const n = Math.max(1, Math.min(4, Number(stepNumber) || 1));
-    state.step = n;
-    el.stepPills.forEach((p) => {
-      const active = Number(p.dataset.step) === n;
-      p.classList.toggle('is-active', active);
-      p.setAttribute('aria-selected', String(active));
+  function switchSettingsTab(tab) {
+    state.settingsTab = tab;
+    el.settingsTabs.forEach((b) => {
+      const active = b.dataset.stab === tab;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', String(active));
     });
-    el.stepPanels.forEach((panel, idx) => {
-      panel.classList.toggle('is-active', idx + 1 === n);
-    });
-    el.stepPrevBtn.disabled = n === 1;
-    const labels = ['', 'Continue to Appearance', 'Continue to Settings', 'Review & Build APK', 'Build APK Now'];
-    el.stepNextBtn.textContent = labels[n] || 'Continue';
-    el.stepNextBtn.classList.toggle('hidden', n === 4);
-    if (n === 4) updateBuildReadiness();
-  }
-
-  function switchSettingsTab(tabName) {
-    state.settingsTab = tabName;
-    el.settingsTabs.forEach((t) => {
-      const active = t.dataset.stab === tabName;
-      t.classList.toggle('is-active', active);
-      t.setAttribute('aria-selected', String(active));
-    });
-    el.settingsPanes.forEach((p) => {
-      p.classList.toggle('is-active', p.dataset.spane === tabName);
-    });
-  }
-
-  function openSettingsDrawer() {
-    if (state.view !== 'builder') switchView('builder');
-    if (state.step === 3) {
-      el.settingsShellCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      return;
-    }
-    state.drawerOpen = true;
-    el.views.builder.querySelector('#step-3').classList.add('is-active');
-    el.settingsDrawerBackdrop.classList.remove('hidden');
-    el.settingsShellCard.classList.add('is-drawer');
-    el.closeSettingsDrawerBtn.classList.remove('hidden');
-  }
-
-  function closeSettingsDrawer() {
-    if (!state.drawerOpen) return;
-    state.drawerOpen = false;
-    el.settingsDrawerBackdrop.classList.add('hidden');
-    el.settingsShellCard.classList.remove('is-drawer');
-    el.closeSettingsDrawerBtn.classList.add('hidden');
-    if (state.step !== 3) {
-      el.views.builder.querySelector('#step-3').classList.remove('is-active');
-    }
+    el.settingsPanes.forEach((p) => p.classList.toggle('is-active', p.dataset.spane === tab));
   }
 
   function openModal(id) {
@@ -560,6 +470,20 @@
     if (node) node.classList.add('hidden');
   }
 
+  function openExpandedPreview() {
+    if (state.previewExpanded) return;
+    state.previewExpanded = true;
+    el.expandedStage.appendChild(el.phoneFrame);
+    el.expandedPreviewModal.classList.remove('hidden');
+  }
+
+  function closeExpandedPreview() {
+    if (!state.previewExpanded) return;
+    state.previewExpanded = false;
+    el.previewCanvas.appendChild(el.phoneFrame);
+    el.expandedPreviewModal.classList.add('hidden');
+  }
+
   function showActionDialog({ title, message, showInput = false, inputLabel = '', inputValue = '', confirmLabel = 'Confirm', danger = false, onConfirm }) {
     el.actionModalTitle.textContent = title;
     el.actionModalMessage.textContent = message;
@@ -567,84 +491,58 @@
     el.actionModalInputLabel.textContent = inputLabel;
     el.actionModalInput.value = inputValue;
     el.actionModalConfirmBtn.textContent = confirmLabel;
-    el.actionModalConfirmBtn.className = `btn btn-sm ${danger ? 'btn-danger' : 'btn-primary'}`;
-
-    const handler = () => {
+    el.actionModalConfirmBtn.className = `btn ${danger ? 'btn-danger' : 'btn-primary'}`;
+    el.actionModalConfirmBtn.onclick = () => {
       const val = el.actionModalInput.value.trim();
       closeModal('actionModal');
-      el.actionModalConfirmBtn.removeEventListener('click', handler);
       if (onConfirm) onConfirm(val);
     };
-    el.actionModalConfirmBtn.onclick = handler;
     openModal('actionModal');
     if (showInput) setTimeout(() => el.actionModalInput.focus(), 40);
   }
 
-  // ==================== SETTINGS SYNC & UNSAVED TRACKING ====================
-  function extractSettingsSnapshot(proj) {
-    const keys = Object.keys(getDefaultSettings());
-    const out = {};
-    for (const k of keys) out[k] = proj[k];
-    return JSON.stringify(out);
-  }
-
-  function updateUnsavedIndicator() {
-    if (!state.savedSettingsSnapshot) return;
-    const dirty = extractSettingsSnapshot(state.project) !== state.savedSettingsSnapshot;
-    el.unsavedSettingsBadge.classList.toggle('hidden', !dirty);
-    el.headerUnsavedDot.classList.toggle('hidden', !dirty);
-    el.stepSettingsUnsavedDot.classList.toggle('hidden', !dirty);
-    el.settingsFooterNote.textContent = dirty ? 'Pending changes active in preview & build' : 'All settings synchronized';
-  }
-
-  // ==================== IDENTITY & UI BINDING ====================
+  // ==================== SYNC FORM <-> STATE ====================
   function syncFormFromProject() {
     const p = state.project;
     el.urlInput.value = p.url || '';
     el.clearUrlBtn.classList.toggle('hidden', !p.url);
-
     el.appNameInput.value = p.appName || '';
+    el.mainPackageInput.value = p.packageName || '';
+    el.mainVersionInput.value = p.versionName || '1.0.0';
+    el.mainOrientationSelect.value = p.orientation || 'auto';
+
     el.packageNameInput.value = p.packageName || '';
     el.versionNameInput.value = p.versionName || '1.0.0';
     el.versionCodeInput.value = p.versionCode || 1;
     el.appDescriptionInput.value = p.description || '';
 
-    el.themeColorPicker.value = normalizeHex(p.themeColor, '#34D399');
-    el.themeColorHex.value = p.themeColor || '#34D399';
-
-    el.statusBarColorPicker.value = normalizeHex(p.statusBarColor || p.themeColor, '#34D399');
+    el.themeColorPicker.value = normalizeHex(p.themeColor, '#10B981');
+    el.themeColorHex.value = p.themeColor || '#10B981';
+    el.statusBarColorPicker.value = normalizeHex(p.statusBarColor || p.themeColor, '#10B981');
     el.statusBarColorHex.value = p.statusBarColor || '';
+    el.navBarColorPicker.value = normalizeHex(p.navigationBarColor, '#0F172A');
+    el.navBarColorHex.value = p.navigationBarColor || '#0F172A';
 
-    el.navBarColorPicker.value = normalizeHex(p.navigationBarColor, '#0C0D10');
-    el.navBarColorHex.value = p.navigationBarColor || '#0C0D10';
-
-    el.iconBgColorPicker.value = normalizeHex(p.iconBgColor, '#15171C');
+    el.iconBgColorPicker.value = normalizeHex(p.iconBgColor, '#FFFFFF');
     el.iconBgColorHex.value = p.iconBgColor || '';
-
     el.shapeSegBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.iconShape === (p.iconShape || 'rounded')));
 
     el.splashEnabledCheck.checked = p.splashEnabled !== false;
-    el.splashColorPicker.value = normalizeHex(p.splashColor, '#0C0D10');
-    el.splashColorHex.value = p.splashColor || '#0C0D10';
+    el.splashColorPicker.value = normalizeHex(p.splashColor, '#FFFFFF');
+    el.splashColorHex.value = p.splashColor || '#FFFFFF';
     el.splashDurationRange.value = p.splashDuration ?? 450;
     el.splashDurationVal.textContent = `${el.splashDurationRange.value}ms`;
-    el.splashSummaryTag.textContent = p.splashEnabled ? `Enabled · ${p.splashDuration}ms` : 'Disabled';
 
-    el.offlinePageCheck.checked = p.offlinePage !== false;
-    el.offlineNetworkCheck.checked = p.offlinePage !== false;
     el.offlineHeadingInput.value = p.offlineHeading || 'No Internet Connection';
-    el.offlineDescriptionInput.value = p.offlineDescription || 'Please check your Wi-Fi or mobile data connection and try again.';
-    el.offlineRetryTextInput.value = p.offlineRetryText || 'Retry Connection';
-    el.offlineSummaryTag.textContent = p.offlinePage ? 'Native Fallback On' : 'Disabled';
+    el.offlineDescriptionInput.value = p.offlineDescription || 'Please check your internet connection and try again.';
+    el.offlineRetryTextInput.value = p.offlineRetryText || 'Retry';
 
-    // Sync [data-setting] controls
     document.querySelectorAll('[data-setting]').forEach((ctrl) => {
-      const key = ctrl.dataset.setting;
-      if (ctrl.type === 'checkbox') ctrl.checked = Boolean(p[key]);
-      else ctrl.value = p[key] ?? '';
+      const k = ctrl.dataset.setting;
+      if (ctrl.type === 'checkbox') ctrl.checked = Boolean(p[k]);
+      else ctrl.value = p[k] ?? '';
     });
 
-    // Sync permissions checkboxes
     const permSet = new Set(Array.isArray(p.permissions) ? p.permissions : []);
     document.querySelectorAll('[data-perm]').forEach((chk) => {
       chk.checked = permSet.has(chk.dataset.perm);
@@ -652,72 +550,77 @@
 
     updateIdentityVisuals();
     updatePreviewChrome();
-    updateBuildReadiness();
-    updateUnsavedIndicator();
+    updateBuildButtonState();
+    updateUnsavedDot();
     redrawCropCanvas();
   }
 
   function updateIdentityVisuals() {
     const p = state.project;
-    el.identityNameText.textContent = p.appName || 'My App';
-    el.identityPkgText.textContent = p.packageName || 'com.webtoapp.myapp';
-    el.identityVersionText.textContent = `v${p.versionName || '1.0.0'} (${p.versionCode || 1})`;
-    const color = normalizeHex(p.themeColor, '#34D399');
-    el.identityColorDot.style.background = color;
-    el.identityColorText.textContent = color;
-
+    const color = normalizeHex(p.themeColor, '#10B981');
     const initial = ((p.appName || 'A').trim()[0] || 'A').toUpperCase();
-    el.identityIconFallback.textContent = initial;
+    el.mainIconFallback.textContent = initial;
     if (p.iconUrl) {
-      el.identityIconImg.src = p.iconUrl;
-      el.identityIconImg.classList.remove('hidden');
-      el.identityIconFallback.classList.add('hidden');
+      el.mainIconImg.src = p.iconUrl;
+      el.mainIconImg.classList.remove('hidden');
+      el.mainIconFallback.classList.add('hidden');
     } else {
-      el.identityIconImg.classList.add('hidden');
-      el.identityIconFallback.classList.remove('hidden');
+      el.mainIconImg.classList.add('hidden');
+      el.mainIconFallback.classList.remove('hidden');
     }
-    el.identityIconBox.style.background = p.iconBgColor || (p.iconUrl ? '#15171C' : color);
-    el.identityIconBox.style.color = p.iconBgColor ? '#F4F4F5' : '#071710';
+    el.iconPreviewTrigger.style.background = p.iconBgColor || (p.iconUrl ? '#FFFFFF' : color);
+    el.iconPreviewTrigger.style.color = p.iconBgColor ? '#0F172A' : '#FFFFFF';
+    el.mainThemePicker.value = color;
+    el.mainThemeDot.style.background = color;
+    el.mainThemeHexLabel.textContent = color;
 
-    el.mobileStickySummary.textContent = p.url ? `${p.appName || 'App'} · ${p.packageName}` : 'Enter a URL to begin';
+    el.basicSettingChecks.forEach((chk) => {
+      chk.checked = Boolean(p[chk.dataset.basicSetting]);
+    });
+    el.mainToggleDark.checked = p.darkMode === 'always' || p.darkMode === 'auto';
 
-    const pkgOk = isValidPackageId(p.packageName);
-    el.packageNameInput.classList.toggle('is-invalid', Boolean(p.packageName && !pkgOk));
-    el.packageErrorMsg.classList.toggle('hidden', !p.packageName || pkgOk);
-    if (p.packageName && !pkgOk) {
-      el.packageErrorMsg.textContent = 'Must use lowercase reverse-domain segments (e.g. com.company.app).';
+    const pkgValid = isValidPackageId(p.packageName);
+    el.packageNameInput.classList.toggle('is-invalid', Boolean(p.packageName && !pkgValid));
+    el.mainPackageInput.classList.toggle('is-invalid', Boolean(p.packageName && !pkgValid));
+    el.packageErrorMsg.classList.toggle('hidden', !p.packageName || pkgValid);
+    if (p.packageName && !pkgValid) {
+      el.packageErrorMsg.textContent = 'Use reverse-domain format (e.g. com.company.app).';
+    }
+
+    if (p.packageName && !pkgValid) {
+      el.identityWarningMsg.textContent = 'Invalid Package Name — use lowercase reverse-domain segments (e.g. com.company.app).';
+      el.identityWarningMsg.classList.remove('hidden');
+    } else if (!(p.appName || '').trim()) {
+      el.identityWarningMsg.textContent = 'Application name is required.';
+      el.identityWarningMsg.classList.remove('hidden');
+    } else {
+      el.identityWarningMsg.classList.add('hidden');
     }
   }
 
   function updatePreviewChrome() {
     const p = state.project;
-    const theme = normalizeHex(p.themeColor, '#34D399');
+    const theme = normalizeHex(p.themeColor, '#35D399');
     const statusBg = normalizeHex(p.statusBarColor || theme, theme);
-    const navBg = normalizeHex(p.navigationBarColor, '#0C0D10');
+    const navBg = normalizeHex(p.navigationBarColor, '#0D0E11');
 
     el.phoneStatusBar.style.background = statusBg;
     el.phoneStatusBar.classList.toggle('hidden', p.enableImmersiveMode || p.showStatusBar === false);
 
-    el.phoneNativeToolbar.style.background = theme;
-    el.phoneNativeToolbar.classList.toggle('hidden', !p.showToolbar);
+    el.phoneToolbar.style.background = theme;
+    el.phoneToolbar.classList.toggle('hidden', !p.showToolbar);
     el.phoneToolbarTitle.textContent = p.appName || 'My App';
 
-    el.phoneProgressBar.style.background = theme;
+    el.phoneLoadingBar.style.background = theme;
     el.phoneNavBar.style.background = navBg;
     el.phoneNavBar.classList.toggle('hidden', p.enableImmersiveMode || p.showNavigationBar === false);
 
-    // Orientation, size, zoom, dark preview
-    el.phoneDevice.classList.toggle('is-landscape', state.previewOrientation === 'landscape');
-    el.phoneDevice.classList.remove('size-sm', 'size-md', 'size-lg');
-    el.phoneDevice.classList.add(`size-${state.previewSize}`);
-    el.phoneDevice.classList.toggle('is-dark-preview', state.previewDarkSurface || p.darkMode === 'always');
-    el.phoneDevice.style.transform = `scale(${state.previewZoom})`;
+    el.phoneFrame.classList.toggle('is-landscape', state.previewOrientation === 'landscape');
+    el.phoneFrame.classList.toggle('is-dark-surface', state.previewDarkSurface || p.darkMode === 'always');
 
-    // Splash & Offline Layers
-    el.phoneSplashLayer.style.background = normalizeHex(p.splashColor, '#0C0D10');
-    el.splashSimName.textContent = p.appName || 'My App';
     el.splashEmblemBox.style.background = p.iconBgColor || theme;
     el.splashEmblemChar.textContent = ((p.appName || 'A').trim()[0] || 'A').toUpperCase();
+    el.splashSimName.textContent = p.appName || 'My App';
     if (p.iconUrl) {
       el.splashEmblemImg.src = p.iconUrl;
       el.splashEmblemImg.classList.remove('hidden');
@@ -726,10 +629,10 @@
       el.splashEmblemImg.classList.add('hidden');
       el.splashEmblemChar.classList.remove('hidden');
     }
-
+    el.phoneSplashLayer.style.background = normalizeHex(p.splashColor, '#0D0E11');
     el.offlineSimTitle.textContent = p.offlineHeading || 'No Internet Connection';
-    el.offlineSimDesc.textContent = p.offlineDescription || 'Please check your Wi-Fi or mobile data connection and try again.';
-    el.offlineSimRetryBtn.textContent = p.offlineRetryText || 'Retry Connection';
+    el.offlineSimDesc.textContent = p.offlineDescription || 'Please check your internet connection and try again.';
+    el.offlineSimRetryBtn.textContent = p.offlineRetryText || 'Retry';
 
     el.phoneSplashLayer.classList.toggle('hidden', state.previewLayer !== 'splash');
     el.phoneOfflineLayer.classList.toggle('hidden', state.previewLayer !== 'offline');
@@ -737,41 +640,24 @@
 
   function setPreviewLayer(layer) {
     state.previewLayer = layer;
-    el.previewLayerBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.previewLayer === layer));
+    document.querySelectorAll('[data-preview-mode]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.previewMode === layer);
+    });
     updatePreviewChrome();
   }
 
-  function updateBuildReadiness() {
-    const p = state.project;
-    const urlCheck = validateWebUrl(p.url);
-    const nameOk = Boolean((p.appName || '').trim());
-    const pkgOk = isValidPackageId(p.packageName);
-    const vcOk = Number(p.versionCode) >= 1;
-
-    el.readyUrlCheck.className = `ready-item ${urlCheck.valid ? 'is-ready' : 'is-missing'}`;
-    el.readyUrlCheck.textContent = urlCheck.valid ? 'URL Valid' : 'URL Missing';
-
-    el.readyNameCheck.className = `ready-item ${nameOk ? 'is-ready' : 'is-missing'}`;
-    el.readyNameCheck.textContent = nameOk ? 'Name Ready' : 'Name Missing';
-
-    el.readyPkgCheck.className = `ready-item ${pkgOk ? 'is-ready' : 'is-missing'}`;
-    el.readyPkgCheck.textContent = pkgOk ? 'Package Valid' : 'Invalid Package ID';
-
-    el.readyVersionCheck.className = `ready-item ${vcOk ? 'is-ready' : 'is-missing'}`;
-    el.readyVersionCheck.textContent = vcOk ? `v${p.versionName || '1.0.0'} (${p.versionCode || 1})` : 'Invalid Version Code';
-
-    el.buildTargetSummary.textContent = urlCheck.valid ? `${p.appName} (${p.packageName}) -> ${urlCheck.url}` : 'Complete URL & App Identity before building';
-    el.buildEngineSummary.textContent = p.engine === 'gradle'
-      ? 'Engine: Local Android Gradle SDK (Native Java + Resource Compile)'
-      : 'Engine: Instant Binary Builder (<1s R8 Release Patcher)';
-
-    el.buildApkBtn.disabled = state.building || !(urlCheck.valid && nameOk && pkgOk && vcOk);
+  function updateBuildButtonState() {
+    const urlOk = validateWebUrl(state.project.url).valid;
+    const nameOk = Boolean((state.project.appName || '').trim());
+    const pkgOk = isValidPackageId(state.project.packageName);
+    const vcOk = Number(state.project.versionCode) >= 1;
+    el.generateApkBtn.disabled = state.building || !(urlOk && nameOk && pkgOk && vcOk);
   }
 
-  // ==================== WEBSITE ANALYSIS & PREVIEW LOADING ====================
+  // ==================== WEBSITE ANALYSIS & PREVIEW ====================
   function showPreviewState(mode, details = {}) {
     setPreviewLayer('live');
-    el.phoneProgressBar.classList.toggle('hidden', mode !== 'connecting' && mode !== 'loading');
+    el.phoneLoadingBar.classList.toggle('hidden', mode !== 'loading');
     el.phoneIframe.classList.toggle('hidden', mode !== 'loaded');
     el.phoneStateOverlay.classList.toggle('hidden', mode === 'loaded');
     el.overlayActions.classList.add('hidden');
@@ -779,24 +665,20 @@
     el.overlayRetryBtn.classList.add('hidden');
 
     if (mode === 'waiting') {
-      el.overlayTitle.textContent = 'Waiting for Website URL';
-      el.overlayDesc.textContent = 'Enter a URL in Step 1 to inspect metadata and preview the mobile layout.';
-    } else if (mode === 'connecting') {
-      el.overlayTitle.textContent = 'Connecting to Website...';
-      el.overlayDesc.textContent = 'Inspecting HTTP headers, manifest, and embedding policy.';
+      el.overlayTitle.textContent = 'Preview Ready';
+      el.overlayDesc.textContent = 'Enter a website URL to preview the mobile app experience.';
     } else if (mode === 'loading') {
-      el.overlayTitle.textContent = 'Loading Website Preview...';
+      el.overlayTitle.textContent = 'Loading preview...';
       el.overlayDesc.textContent = details.url || '';
     } else if (mode === 'restricted') {
-      el.overlayTitle.textContent = 'Iframe Embedding Restricted';
-      el.overlayDesc.textContent = `${details.reason || 'Security headers block third-party browser iframes.'} Native Android WebView loads this site normally inside the APK.`;
+      el.overlayTitle.textContent = 'Preview unavailable';
+      el.overlayDesc.textContent = 'This website does not support browser embedding.';
       el.overlayActions.classList.remove('hidden');
       el.overlayOpenWebsiteBtn.href = details.url || '#';
       el.overlayOpenWebsiteBtn.classList.remove('hidden');
-      el.overlayRetryBtn.classList.remove('hidden');
     } else if (mode === 'failed') {
-      el.overlayTitle.textContent = 'Preview Connection Failed';
-      el.overlayDesc.textContent = details.reason || 'Could not retrieve the remote page for browser preview.';
+      el.overlayTitle.textContent = 'Preview unavailable';
+      el.overlayDesc.textContent = details.reason || 'Unable to load website preview.';
       el.overlayActions.classList.remove('hidden');
       if (details.url) {
         el.overlayOpenWebsiteBtn.href = details.url;
@@ -806,81 +688,62 @@
     }
   }
 
-  async function loadWebsitePreview(targetUrl, embeddingInfo = null) {
+  async function loadWebsitePreview(targetUrl) {
     if (!targetUrl) {
       showPreviewState('waiting');
-      return;
-    }
-
-    if (embeddingInfo && embeddingInfo.embeddable === false) {
-      showPreviewState('restricted', { url: targetUrl, reason: embeddingInfo.reason });
       return;
     }
 
     showPreviewState('loading', { url: targetUrl });
     const proxyUrl = `/api/proxy?url=${encodeURIComponent(targetUrl)}`;
 
-    try {
-      const probe = await fetch(proxyUrl, { method: 'GET' });
-      if (probe.status === 403) {
-        let info = {};
-        try { info = await probe.json(); } catch { }
-        showPreviewState('restricted', {
-          url: targetUrl,
-          reason: info.reason || 'Remote server sent X-Frame-Options or CSP frame-ancestors restriction.',
-        });
-        return;
-      }
-      if (!probe.ok) {
-        showPreviewState('failed', { url: targetUrl, reason: `Proxy returned HTTP ${probe.status}` });
-        return;
-      }
-    } catch (err) {
-      showPreviewState('failed', { url: targetUrl, reason: err.message });
-      return;
-    }
-
     let settled = false;
-    const timer = setTimeout(() => {
+    const timeoutId = setTimeout(() => {
       if (!settled) {
         settled = true;
         showPreviewState('loaded');
       }
-    }, 5500);
+    }, 8000);
 
     el.phoneIframe.onload = () => {
       if (!settled) {
         settled = true;
-        clearTimeout(timer);
+        clearTimeout(timeoutId);
         showPreviewState('loaded');
+      }
+    };
+    el.phoneIframe.onerror = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timeoutId);
+        showPreviewState('failed', { url: targetUrl, reason: 'Unable to load preview.' });
       }
     };
     el.phoneIframe.src = proxyUrl;
   }
 
-  async function analyzeWebsiteUrl(autoApplyAll = false) {
+  async function analyseWebsite(forceApply = false) {
     const check = validateWebUrl(el.urlInput.value);
     if (!check.valid) {
       el.urlInput.classList.add('is-invalid');
-      el.urlValidationMsg.textContent = check.reason || 'Enter a website URL to analyze.';
-      el.urlValidationMsg.classList.remove('hidden');
+      el.urlStatusText.className = 'status-text is-err';
+      el.urlStatusText.textContent = check.reason || 'Enter a valid website URL.';
+      el.openWebsiteDetailsBtn.classList.add('hidden');
       return;
     }
 
     el.urlInput.classList.remove('is-invalid');
-    el.urlValidationMsg.classList.add('hidden');
     el.urlInput.value = check.url;
     state.project.url = check.url;
     saveDraft();
 
     state.analyzing = true;
-    el.analyzeBtn.disabled = true;
-    el.analyzeBtn.querySelector('.btn-label').textContent = 'Analyzing...';
-    el.urlConnBadge.className = 'conn-badge';
-    el.urlConnBadge.textContent = 'Connecting...';
-    el.metadataSkeleton.classList.remove('hidden');
-    el.detectedMetaCard.classList.add('hidden');
-    showPreviewState('connecting');
+    el.analyseBtn.disabled = true;
+    el.analyseBtn.textContent = 'Analysing...';
+    el.urlStatusText.className = 'status-text';
+    el.urlStatusText.textContent = 'Analysing website...';
+    el.openWebsiteDetailsBtn.classList.add('hidden');
+    showPreviewState('loading', { url: check.url });
 
     try {
       const res = await fetch(`/api/metadata?url=${encodeURIComponent(check.url)}`);
@@ -888,136 +751,122 @@
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
 
       state.lastAnalysis = data;
-      el.metadataSkeleton.classList.add('hidden');
-      el.detectedMetaCard.classList.remove('hidden');
+      el.urlStatusText.className = 'status-text is-ok';
+      el.urlStatusText.textContent = 'Website connected';
+      el.openWebsiteDetailsBtn.classList.remove('hidden');
 
-      const restricted = data.embedding && data.embedding.embeddable === false;
-      el.urlConnBadge.className = `conn-badge ${restricted ? 'is-warn' : 'is-ok'}`;
-      el.urlConnBadge.textContent = restricted
-        ? `Connected (${data.statusCode || 200} · Embed Restricted)`
-        : `Connected (HTTP ${data.statusCode || 200})`;
-
-      // Populate detected signals panel
-      el.sigTitle.textContent = data.title || data.appName || '—';
-      el.sigThemeColor.textContent = data.themeColor || 'Default';
-      el.sigHttps.textContent = data.security?.isHttps
-        ? `HTTPS${data.security.hsts ? ' + HSTS' : ''}`
-        : 'HTTP (Cleartext)';
-      el.sigViewport.textContent = data.mobile?.hasViewportMeta
-        ? `${data.mobile.isResponsive ? 'Responsive' : 'Configured'} (${data.mobile.score}/100)`
-        : 'Missing Viewport Meta';
-      el.sigManifest.textContent = data.pwa?.hasManifest
-        ? (data.pwa.manifestDetails?.name || 'Present')
-        : 'Not Found';
-      el.sigDescription.textContent = data.description || 'None detected';
-
-      // Apply detected metadata unless user explicitly overrode them
-      applyDetectedMetadata(data, autoApplyAll);
+      applyDetectedMetadata(data, forceApply);
       applyRecommendedPermissions(data.permissions || []);
-      renderCompatibilityDashboard(data.compatibility);
+      renderWebsiteDetailsModal(data);
+      renderCompatibilitySummaryAndModal(data.compatibility);
 
       await loadWebsitePreview(data.url || check.url, data.embedding);
-      showToast('Website analyzed and preview updated', 'success');
     } catch (err) {
-      el.metadataSkeleton.classList.add('hidden');
-      el.urlConnBadge.className = 'conn-badge is-err';
-      el.urlConnBadge.textContent = 'Connection Failed';
-      el.urlValidationMsg.textContent = err.message;
-      el.urlValidationMsg.classList.remove('hidden');
+      el.urlStatusText.className = 'status-text is-err';
+      el.urlStatusText.textContent = err.message;
       showPreviewState('failed', { url: check.url, reason: err.message });
-      showToast(err.message, 'error');
     } finally {
       state.analyzing = false;
-      el.analyzeBtn.disabled = false;
-      el.analyzeBtn.querySelector('.btn-label').textContent = 'Analyze';
-      updateBuildReadiness();
+      el.analyseBtn.disabled = false;
+      el.analyseBtn.textContent = 'Analyse';
+      updateBuildButtonState();
     }
   }
 
   function applyDetectedMetadata(data, force = false) {
     const p = state.project;
+    if (force || !state.userOverrides.appName) p.appName = data.appName || data.title || 'My App';
+    if (force || !state.userOverrides.packageName) p.packageName = data.packageName || suggestPackageName(p.appName, p.url);
+    if (force || !state.userOverrides.themeColor) {
+      p.themeColor = data.themeColor || '#35D399';
+    }
     if (force || !state.userOverrides.appName) {
-      p.appName = data.appName || data.title || 'My App';
+      p.description = data.description || '';
     }
-    if (force || !state.userOverrides.packageName) {
-      p.packageName = data.packageName || suggestPackageName(p.appName, p.url);
-    }
-    if ((force || !state.userOverrides.themeColor) && data.themeColor) {
-      p.themeColor = data.themeColor;
-    }
-    if (data.description && !p.description) {
-      p.description = data.description;
-    }
-    if (data.favicon) {
-      p.detectedFavicon = data.favicon;
-      if (force || !state.userOverrides.icon) {
-        p.iconUrl = data.favicon;
-        loadCropImageSource(data.favicon);
-      }
+    p.detectedFavicon = data.favicon || '';
+    if (force || !state.userOverrides.icon) {
+      p.iconUrl = data.favicon || '';
+      loadCropImageSource(p.iconUrl);
     }
     syncFormFromProject();
     saveDraft();
   }
 
   function applyRecommendedPermissions(serverPerms) {
-    // Only mark detected badges and pre-enable when user hasn't edited permissions manually
-    const names = new Set(serverPerms.filter((x) => x.enabled !== false).map((x) => x.permission));
-    $('recPermCamera').classList.toggle('hidden', !names.has('android.permission.CAMERA'));
-    $('recPermMic').classList.toggle('hidden', !names.has('android.permission.RECORD_AUDIO'));
-    $('recPermLocation').classList.toggle('hidden', !names.has('android.permission.ACCESS_FINE_LOCATION'));
-    $('recPermNotif').classList.toggle('hidden', !names.has('android.permission.POST_NOTIFICATIONS'));
-
     if (!state.project.permissions || state.project.permissions.length === 0) {
-      const optional = Array.from(names).filter((perm) =>
-        ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO', 'android.permission.ACCESS_FINE_LOCATION', 'android.permission.POST_NOTIFICATIONS'].includes(perm)
-      );
+      const optional = serverPerms
+        .filter((x) => x.enabled !== false && ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO', 'android.permission.ACCESS_FINE_LOCATION', 'android.permission.POST_NOTIFICATIONS'].includes(x.permission))
+        .map((x) => x.permission);
       state.project.permissions = optional;
       syncFormFromProject();
       state.savedSettingsSnapshot = extractSettingsSnapshot(state.project);
-      updateUnsavedIndicator();
+      updateUnsavedDot();
     }
   }
 
-  // ==================== 11-CATEGORY COMPATIBILITY DASHBOARD ====================
-  function renderCompatibilityDashboard(report) {
+  function renderWebsiteDetailsModal(data) {
+    if (!data) {
+      el.websiteDetailsBody.innerHTML = '<p class="secondary-text">Analyse a website first.</p>';
+      return;
+    }
+    const rows = [
+      ['Title', data.title || data.appName || '—'],
+      ['Description', data.description || '—'],
+      ['Theme Colour', data.themeColor || 'Default'],
+      ['HTTPS', data.security?.isHttps ? (data.security.hsts ? 'HTTPS + HSTS' : 'HTTPS') : 'HTTP (Cleartext)'],
+      ['Web App Manifest', data.pwa?.hasManifest ? (data.pwa.manifestDetails?.name || 'Detected') : 'Not found'],
+      ['Mobile Viewport', data.mobile?.hasViewportMeta ? (data.mobile.isResponsive ? 'Responsive' : 'Configured') : 'Missing'],
+    ];
+    el.websiteDetailsBody.innerHTML = rows.map(([k, v]) => `
+      <div class="detail-row">
+        <span class="detail-key">${escapeHtml(k)}</span>
+        <span class="detail-val">${escapeHtml(v)}</span>
+      </div>
+    `).join('');
+  }
+
+  function renderCompatibilitySummaryAndModal(report) {
     if (!report || !Array.isArray(report.checks)) {
-      el.compatChecksList.innerHTML = '<div class="empty-inline">Analyze a website in Step 1 to run all 11 WebView diagnostic checks.</div>';
-      el.statPassed.textContent = '0';
-      el.statWarning.textContent = '0';
-      el.statFailed.textContent = '0';
-      el.statUntested.textContent = '0';
+      el.compatDot.className = 'compat-dot';
+      el.compatSummaryText.textContent = 'Enter URL to check compatibility';
+      el.compatChecksList.innerHTML = '<p class="secondary-text">Analyse a website to view compatibility diagnostics.</p>';
       return;
     }
 
     const s = report.summary || {};
-    el.statPassed.textContent = String(s.passed ?? 0);
-    el.statWarning.textContent = String(s.warning ?? 0);
-    el.statFailed.textContent = String(s.failed ?? 0);
-    el.statUntested.textContent = String(s.notTested ?? 0);
+    const failed = s.failed || 0;
+    const warnings = s.warning || 0;
+    const realIssuesOnly = report.checks.filter((c) => c.id !== 'preview_embedding');
+    const buildBlockers = realIssuesOnly.filter((c) => c.status === 'Failed').length;
 
+    if (buildBlockers > 0) {
+      el.compatDot.className = 'compat-dot is-fail';
+      el.compatSummaryText.textContent = `${buildBlockers} issue${buildBlockers > 1 ? 's' : ''} found`;
+    } else if (warnings > 0) {
+      el.compatDot.className = 'compat-dot is-warn';
+      el.compatSummaryText.textContent = `Review ${warnings} warning${warnings > 1 ? 's' : ''}`;
+    } else {
+      el.compatDot.className = 'compat-dot is-pass';
+      el.compatSummaryText.textContent = 'Ready to build';
+    }
+
+    el.compatModalSubtitle.textContent = `${s.passed || 0} passed · ${warnings} warnings · ${failed} failed`;
     el.compatChecksList.innerHTML = report.checks.map((item) => {
       const cls = item.status === 'Not Tested' ? 'NotTested' : item.status;
-      const scopeLabel = item.verificationScope === 'automated' ? 'Automated check' : 'Needs device test';
-      const showRec = item.status !== 'Passed' && item.recommendation;
       return `
-        <div class="compat-row">
-          <div class="compat-row-top">
-            <span class="compat-cat">${escapeHtml(item.category)}</span>
-            <div class="compat-badges">
-              <span class="scope-tag">${scopeLabel}</span>
-              <span class="diag-pill ${cls}">${escapeHtml(item.status)}</span>
-            </div>
+        <div class="compat-item">
+          <div class="compat-item-top">
+            <span class="compat-name">${escapeHtml(item.category)}</span>
+            <span class="diag-badge ${cls}">${escapeHtml(item.status)}</span>
           </div>
-          <div class="compat-evidence">${escapeHtml(item.explanation)} <span class="mono">(${escapeHtml(item.evidence)})</span></div>
-          ${showRec ? `<div class="compat-rec">Recommendation: ${escapeHtml(item.recommendation)}</div>` : ''}
+          <p class="secondary-text">${escapeHtml(item.explanation)}${item.status !== 'Passed' && item.recommendation ? ' ' + escapeHtml(item.recommendation) : ''}</p>
         </div>
       `;
     }).join('');
   }
 
-  // ==================== ICON CROPPER & EDITOR ====================
+  // ==================== ICON CROPPER DIALOG ====================
   function loadCropImageSource(src) {
-    state.rawCropSource = src || '';
     state.cropZoom = 1;
     state.cropPanX = 0;
     state.cropPanY = 0;
@@ -1030,14 +879,8 @@
     }
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      state.cropImageObj = img;
-      redrawCropCanvas();
-    };
-    img.onerror = () => {
-      state.cropImageObj = null;
-      redrawCropCanvas();
-    };
+    img.onload = () => { state.cropImageObj = img; redrawCropCanvas(); };
+    img.onerror = () => { state.cropImageObj = null; redrawCropCanvas(); };
     img.src = src;
   }
 
@@ -1047,15 +890,8 @@
     const ctx = canvas.getContext('2d');
     const size = canvas.width;
     ctx.clearRect(0, 0, size, size);
-
-    const bg = state.project.iconBgColor;
-    if (bg) {
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, size, size);
-    } else {
-      ctx.fillStyle = '#0C0D10';
-      ctx.fillRect(0, 0, size, size);
-    }
+    ctx.fillStyle = state.project.iconBgColor || '#0D0E11';
+    ctx.fillRect(0, 0, size, size);
 
     if (state.cropImageObj) {
       const img = state.cropImageObj;
@@ -1063,117 +899,108 @@
       const scale = baseScale * state.cropZoom;
       const w = img.width * scale;
       const h = img.height * scale;
-      const x = (size - w) / 2 + state.cropPanX;
-      const y = (size - h) / 2 + state.cropPanY;
-      ctx.drawImage(img, x, y, w, h);
+      ctx.drawImage(img, (size - w) / 2 + state.cropPanX, (size - h) / 2 + state.cropPanY, w, h);
     } else {
-      ctx.fillStyle = normalizeHex(state.project.themeColor, '#34D399');
-      ctx.fillRect(14, 14, size - 28, size - 28);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 48px Inter, sans-serif';
+      ctx.fillStyle = normalizeHex(state.project.themeColor, '#35D399');
+      ctx.fillRect(16, 16, size - 32, size - 32);
+      ctx.fillStyle = '#071911';
+      ctx.font = 'bold 54px Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const ch = ((state.project.appName || 'A').trim()[0] || 'A').toUpperCase();
-      ctx.fillText(ch, size / 2, size / 2 + 2);
+      ctx.fillText(((state.project.appName || 'A').trim()[0] || 'A').toUpperCase(), size / 2, size / 2 + 2);
     }
 
     const previewUrl = state.project.iconUrl || '';
     [el.previewShapeRounded, el.previewShapeSquare, el.previewShapeAdaptive].forEach((thumb) => {
       thumb.style.backgroundImage = previewUrl ? `url("${previewUrl}")` : 'none';
-      thumb.style.backgroundColor = bg || normalizeHex(state.project.themeColor, '#34D399');
+      thumb.style.backgroundColor = state.project.iconBgColor || normalizeHex(state.project.themeColor, '#35D399');
     });
   }
 
-  function exportCroppedIconToProject() {
-    const off = document.createElement('canvas');
-    off.width = 512;
-    off.height = 512;
-    const ctx = off.getContext('2d');
-    const bg = state.project.iconBgColor;
-    if (bg) {
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, 512, 512);
-    }
-    if (state.cropImageObj) {
+  function applyIconDialogChanges() {
+    if (state.cropImageObj && (state.cropZoom !== 1 || state.cropPanX !== 0 || state.cropPanY !== 0)) {
+      const off = document.createElement('canvas');
+      off.width = 512;
+      off.height = 512;
+      const ctx = off.getContext('2d');
+      if (state.project.iconBgColor) {
+        ctx.fillStyle = state.project.iconBgColor;
+        ctx.fillRect(0, 0, 512, 512);
+      }
       const img = state.cropImageObj;
       const baseScale = Math.min(512 / img.width, 512 / img.height);
       const scale = baseScale * state.cropZoom;
       const ratio = 512 / el.iconCropCanvas.width;
-      const w = img.width * scale;
-      const h = img.height * scale;
-      const x = (512 - w) / 2 + state.cropPanX * ratio;
-      const y = (512 - h) / 2 + state.cropPanY * ratio;
-      ctx.drawImage(img, x, y, w, h);
-    } else {
-      return;
+      ctx.drawImage(
+        img,
+        (512 - img.width * scale) / 2 + state.cropPanX * ratio,
+        (512 - img.height * scale) / 2 + state.cropPanY * ratio,
+        img.width * scale,
+        img.height * scale
+      );
+      state.project.iconUrl = off.toDataURL('image/png');
+      state.userOverrides.icon = true;
     }
-    state.project.iconUrl = off.toDataURL('image/png');
-    state.userOverrides.icon = true;
     syncFormFromProject();
     saveDraft();
-    showToast('Icon crop applied', 'success');
+    closeModal('iconEditorModal');
   }
 
-  // ==================== BUILD EXECUTION ====================
+  // ==================== BUILD PIPELINE ====================
   async function startBuild() {
     if (state.building) return;
     const urlCheck = validateWebUrl(state.project.url);
     if (!urlCheck.valid || !isValidPackageId(state.project.packageName) || !(state.project.appName || '').trim()) {
-      showToast('Please complete valid URL, App Name, and Package ID before building.', 'error');
+      showToast('Complete Website URL, Application Name, and valid Package Name.', 'error');
       return;
     }
 
     state.building = true;
-    updateBuildReadiness();
-    el.buildProgressCard.classList.remove('hidden');
-    el.buildResultCard.classList.add('hidden');
-    el.buildProgressTitle.textContent = 'Building Signed Android APK...';
-    el.buildProgressStep.textContent = 'Submitting build payload...';
-    el.buildLogsPre.textContent = '';
-    el.buildProgressFill.style.width = '18%';
-    el.buildProgressFill.classList.add('is-indeterminate');
+    updateBuildButtonState();
+    el.buildProgressBox.classList.remove('hidden');
+    el.retryBuildBtn.classList.add('hidden');
+    el.progressHeadingText.textContent = 'Building your app';
+    el.progressStageText.textContent = 'Submitting build...';
+    el.progressBarFill.classList.add('is-indeterminate');
+    el.progressBarFill.style.width = '18%';
+    el.modalLogsPre.textContent = '';
 
     const startMs = Date.now();
-    const timerInterval = setInterval(() => {
-      el.buildElapsedBadge.textContent = `${((Date.now() - startMs) / 1000).toFixed(1)}s`;
+    const timer = setInterval(() => {
+      el.progressElapsedText.textContent = `${((Date.now() - startMs) / 1000).toFixed(1)}s`;
     }, 100);
 
     const payload = { ...state.project, url: urlCheck.url };
     delete payload.detectedFavicon;
-
-    // Normalize optional Location permissions pair cleanly
-    const permList = new Set(payload.permissions || []);
-    if (permList.has('android.permission.ACCESS_FINE_LOCATION')) {
-      permList.add('android.permission.ACCESS_COARSE_LOCATION');
-    }
-    payload.permissions = Array.from(permList);
+    const perms = new Set(payload.permissions || []);
+    if (perms.has('android.permission.ACCESS_FINE_LOCATION')) perms.add('android.permission.ACCESS_COARSE_LOCATION');
+    payload.permissions = Array.from(perms);
 
     try {
       if (payload.engine === 'gradle' && state.engineInfo.gradleAvailable) {
-        await runGradleAsyncBuild(payload);
+        await runGradleBuild(payload);
       } else {
-        await runInstantBinaryBuild(payload);
+        await runInstantBuild(payload);
       }
-      await loadHistoryAndRefreshDashboards();
+      await loadHistory();
       saveAppSnapshotToLocal();
       state.savedSettingsSnapshot = extractSettingsSnapshot(state.project);
-      updateUnsavedIndicator();
-      showToast('Signed APK built successfully', 'success');
+      updateUnsavedDot();
     } catch (err) {
-      el.buildProgressFill.classList.remove('is-indeterminate');
-      el.buildProgressFill.style.width = '100%';
-      el.buildProgressTitle.textContent = 'Build Failed';
-      el.buildProgressStep.textContent = err.message;
-      showToast(err.message, 'error');
+      el.progressBarFill.classList.remove('is-indeterminate');
+      el.progressBarFill.style.width = '100%';
+      el.progressHeadingText.textContent = 'Build failed';
+      el.progressStageText.textContent = err.message;
+      el.retryBuildBtn.classList.remove('hidden');
     } finally {
-      clearInterval(timerInterval);
+      clearInterval(timer);
       state.building = false;
-      updateBuildReadiness();
+      updateBuildButtonState();
     }
   }
 
-  async function runInstantBinaryBuild(payload) {
-    el.buildProgressStep.textContent = 'Patching manifest, launcher icons, and signing with RSA-2048...';
+  async function runInstantBuild(payload) {
+    el.progressStageText.textContent = 'Compiling & signing APK...';
     const res = await fetch('/api/build-instant?format=binary', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1185,13 +1012,13 @@
       try {
         const j = await res.json();
         if (j.error) msg = j.error;
-        if (Array.isArray(j.logs)) el.buildLogsPre.textContent = j.logs.join('\n');
+        if (Array.isArray(j.logs)) el.modalLogsPre.textContent = j.logs.join('\n');
       } catch { }
       throw new Error(msg);
     }
 
-    const metaHeader = res.headers.get('X-LTA-Meta');
     let meta = {};
+    const metaHeader = res.headers.get('X-LTA-Meta');
     if (metaHeader) {
       try { meta = JSON.parse(atob(metaHeader)); } catch { }
     }
@@ -1200,28 +1027,19 @@
     if (state.blobDownloadUrl) URL.revokeObjectURL(state.blobDownloadUrl);
     state.blobDownloadUrl = URL.createObjectURL(blob);
 
-    el.buildProgressFill.classList.remove('is-indeterminate');
-    el.buildProgressFill.style.width = '100%';
-    el.buildProgressTitle.textContent = 'APK Compilation Complete';
-    el.buildProgressStep.textContent = meta.step || 'APK Ready for Installation!';
-    if (Array.isArray(meta.logs)) {
-      el.buildLogsPre.textContent = meta.logs.join('\n');
-    }
-
-    presentBuildResult({
-      ...meta,
-      blobUrl: state.blobDownloadUrl,
-    });
+    el.buildProgressBox.classList.add('hidden');
+    if (Array.isArray(meta.logs)) el.modalLogsPre.textContent = meta.logs.join('\n');
+    showSuccessModal({ ...meta, blobUrl: state.blobDownloadUrl });
   }
 
-  async function runGradleAsyncBuild(payload) {
+  async function runGradleBuild(payload) {
     const startRes = await fetch('/api/build', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const startData = await startRes.json();
-    if (!startRes.ok) throw new Error(startData.error || 'Failed to queue Gradle build');
+    if (!startRes.ok) throw new Error(startData.error || 'Failed to start build');
 
     const jobId = startData.jobId;
     while (true) {
@@ -1230,265 +1048,227 @@
       const job = await stRes.json();
       if (!stRes.ok) throw new Error(job.error || 'Status check failed');
 
-      el.buildProgressStep.textContent = job.step || 'Building...';
+      el.progressStageText.textContent = job.step || 'Compiling...';
       if (job.progress > 0) {
-        el.buildProgressFill.classList.remove('is-indeterminate');
-        el.buildProgressFill.style.width = `${Math.min(100, job.progress)}%`;
+        el.progressBarFill.classList.remove('is-indeterminate');
+        el.progressBarFill.style.width = `${Math.min(100, job.progress)}%`;
       }
-      if (Array.isArray(job.logs)) {
-        el.buildLogsPre.textContent = job.logs.join('\n');
-      }
+      if (Array.isArray(job.logs)) el.modalLogsPre.textContent = job.logs.join('\n');
 
       if (job.status === 'done') {
-        presentBuildResult(job);
+        el.buildProgressBox.classList.add('hidden');
+        showSuccessModal(job);
         return;
       }
       if (job.status === 'failed') {
-        throw new Error(job.error || 'Gradle compilation failed');
+        throw new Error(job.error || 'Gradle build failed');
       }
     }
   }
 
-  function presentBuildResult(meta) {
+  function showSuccessModal(meta) {
     state.lastBuildResult = meta;
-    el.buildResultCard.classList.remove('hidden');
-    el.resultSubtitle.textContent = `${meta.apkName || 'app.apk'} · Verified v2 Signature`;
-    el.resBuildId.textContent = (meta.jobId || '').slice(0, 18) + '...';
-    el.resCompletedAt.textContent = meta.completedAt ? new Date(meta.completedAt).toLocaleString() : new Date().toLocaleString();
-    el.resVersion.textContent = `v${meta.versionName || state.project.versionName} (${meta.versionCode || state.project.versionCode})`;
-    el.resSize.textContent = meta.apkSize || '—';
-    el.resSha256.textContent = meta.certSha256 || '—';
+    el.successQrSection.classList.add('hidden');
+    el.successDetailsSection.classList.add('hidden');
+
+    el.successAppName.textContent = meta.appName || state.project.appName || 'App';
+    el.successAppMeta.textContent = `v${meta.versionName || state.project.versionName} · ${meta.apkSize || 'APK'}`;
+    el.successAppChar.textContent = ((el.successAppName.textContent.trim()[0]) || 'A').toUpperCase();
+    el.successAppIconBox.style.background = state.project.iconBgColor || normalizeHex(state.project.themeColor, '#35D399');
+
+    if (state.project.iconUrl) {
+      el.successAppImg.src = state.project.iconUrl;
+      el.successAppImg.classList.remove('hidden');
+      el.successAppChar.classList.add('hidden');
+    } else {
+      el.successAppImg.classList.add('hidden');
+      el.successAppChar.classList.remove('hidden');
+    }
 
     if (meta.qrCode) {
-      el.resultQrImg.src = meta.qrCode;
-      el.resultQrImg.classList.remove('hidden');
-      el.resultQrNote.textContent = meta.isLocalUrl
-        ? 'Local URL QR — phone must be on same Wi-Fi/host'
-        : 'Scan on Android device to download APK';
+      el.successQrImg.src = meta.qrCode;
+      el.successQrImg.classList.remove('hidden');
+      el.successQrNote.textContent = meta.isLocalUrl
+        ? 'Local URL QR — device must be on same Wi-Fi/host'
+        : 'Scan to download APK on Android';
     } else {
-      el.resultQrImg.classList.add('hidden');
-      el.resultQrNote.textContent = 'Direct browser download ready (serverless session artifact)';
+      el.successQrImg.classList.add('hidden');
+      el.successQrNote.textContent = 'Direct browser download ready';
     }
+
+    const detailRows = [
+      ['Package Name', meta.packageName || state.project.packageName],
+      ['Build ID', meta.jobId || '—'],
+      ['Version Code', meta.versionCode || state.project.versionCode],
+      ['Signed SHA-256', meta.certSha256 ? `${meta.certSha256.slice(0, 22)}...` : 'Verified v2'],
+    ];
+    el.successDetailsList.innerHTML = detailRows.map(([k, v]) => `
+      <div class="detail-row">
+        <span class="detail-key">${escapeHtml(k)}</span>
+        <span class="detail-val mono">${escapeHtml(v)}</span>
+      </div>
+    `).join('');
+
+    openModal('apkSuccessModal');
   }
 
-  function triggerApkDownload(result = state.lastBuildResult) {
+  function downloadBuiltApk(result = state.lastBuildResult) {
     if (!result) return;
     const href = result.downloadUrl || result.blobUrl;
     if (!href) {
-      showToast('Download artifact unavailable for this build.', 'error');
+      showToast('Download artifact unavailable.', 'error');
       return;
     }
     const a = document.createElement('a');
     a.href = href;
-    a.download = result.apkName || 'linktoapp.apk';
+    a.download = result.apkName || 'app.apk';
     document.body.appendChild(a);
     a.click();
     a.remove();
   }
 
-  // ==================== MY APPS & BUILD HISTORY ====================
+  // ==================== MY APPS & PER-APP BUILD HISTORY ====================
   function saveAppSnapshotToLocal() {
     try {
       const list = JSON.parse(localStorage.getItem(APPS_KEY) || '[]');
-      const snapshot = { ...state.project, updatedAt: Date.now() };
-      delete snapshot.iconUrl;
-      delete snapshot.detectedFavicon;
-      const idx = list.findIndex((x) => x.packageName === snapshot.packageName);
-      if (idx >= 0) list[idx] = snapshot;
-      else list.unshift(snapshot);
+      const snap = { ...state.project, updatedAt: Date.now() };
+      delete snap.iconUrl;
+      delete snap.detectedFavicon;
+      const idx = list.findIndex((x) => x.packageName === snap.packageName);
+      if (idx >= 0) list[idx] = snap;
+      else list.unshift(snap);
       localStorage.setItem(APPS_KEY, JSON.stringify(list.slice(0, 40)));
     } catch { }
   }
 
-  async function loadHistoryAndRefreshDashboards() {
+  async function loadHistory() {
     try {
       const res = await fetch('/api/history');
-      if (res.ok) {
-        state.historyItems = await res.json();
-      }
+      if (res.ok) state.historyItems = await res.json();
     } catch { }
 
     let savedConfigs = [];
     try { savedConfigs = JSON.parse(localStorage.getItem(APPS_KEY) || '[]'); } catch { }
 
-    // Build project map keyed by packageName combining server build records + local configs
     const byPkg = new Map();
     for (const h of state.historyItems) {
       const pkg = h.packageName || h.jobId;
       if (!byPkg.has(pkg)) {
         byPkg.set(pkg, {
           packageName: pkg,
-          appName: h.appName || 'Untitled App',
+          appName: h.appName || 'App',
           url: h.url || '',
-          themeColor: h.themeColor || '#34D399',
+          themeColor: h.themeColor || '#35D399',
           versionName: h.versionName || '1.0.0',
-          versionCode: h.versionCode || 1,
-          latestStatus: h.status || 'done',
           latestJob: h,
-          buildCount: 0,
-          updatedAt: h.createdAt || 0,
+          builds: [],
           savedConfig: savedConfigs.find((c) => c.packageName === pkg) || null,
         });
       }
-      byPkg.get(pkg).buildCount += 1;
+      byPkg.get(pkg).builds.push(h);
     }
 
     state.savedApps = Array.from(byPkg.values());
-    el.navAppsCount.textContent = String(state.savedApps.length);
-    el.navHistoryCount.textContent = String(state.historyItems.length);
-
     if (state.view === 'apps') renderMyApps();
-    if (state.view === 'history') renderBuildHistory();
   }
 
   function renderMyApps() {
-    const query = (el.appsSearchInput.value || '').trim().toLowerCase();
-    const filter = el.appsFilterSelect.value;
-    const sort = el.appsSortSelect.value;
-
-    let items = state.savedApps.filter((app) => {
-      if (filter !== 'all' && app.latestStatus !== filter) return false;
-      if (query) {
-        const hay = `${app.appName} ${app.packageName} ${app.url}`.toLowerCase();
-        if (!hay.includes(query)) return false;
-      }
-      return true;
+    const q = (el.appsSearchInput.value || '').trim().toLowerCase();
+    const list = state.savedApps.filter((a) => {
+      if (!q) return true;
+      return `${a.appName} ${a.packageName} ${a.url}`.toLowerCase().includes(q);
     });
 
-    items.sort((a, b) => {
-      if (sort === 'name') return a.appName.localeCompare(b.appName);
-      if (sort === 'builds') return b.buildCount - a.buildCount;
-      return (b.updatedAt || 0) - (a.updatedAt || 0);
-    });
-
-    if (items.length === 0) {
-      el.myAppsGrid.innerHTML = `<div class="empty-inline" style="grid-column:1/-1">No matching Android apps yet. Build an APK from the Builder tab to populate your workspace.</div>`;
+    if (list.length === 0) {
+      el.myAppsList.innerHTML = '<div class="empty-state">No generated apps yet.</div>';
       return;
     }
 
-    el.myAppsGrid.innerHTML = items.map((app) => {
+    el.myAppsList.innerHTML = list.map((app) => {
+      const pkg = escapeHtml(app.packageName);
       const ch = escapeHtml(((app.appName || 'A').trim()[0] || 'A').toUpperCase());
-      const bg = normalizeHex(app.themeColor, '#34D399');
-      const hasDl = Boolean(app.latestJob?.downloadUrl);
-      const pkgSafe = escapeHtml(app.packageName);
-      const statusCls = app.latestStatus === 'done' ? 'Passed' : 'Failed';
+      const bg = normalizeHex(app.themeColor, '#35D399');
+      const dl = app.latestJob?.downloadUrl;
       return `
-        <article class="app-project-card" data-app-pkg="${pkgSafe}">
-          <div class="app-card-top">
-            <div class="app-avatar" style="background:${bg}">${ch}</div>
-            <div class="app-card-titles">
-              <div class="app-card-name">${escapeHtml(app.appName)}</div>
-              <div class="app-card-pkg mono">${pkgSafe}</div>
+        <div class="app-row">
+          <div class="app-row-left">
+            <div class="app-row-icon" style="background:${bg}">${ch}</div>
+            <div class="app-row-meta">
+              <div class="app-row-name">${escapeHtml(app.appName)}</div>
+              <div class="app-row-domain">${escapeHtml(extractDomain(app.url))}</div>
             </div>
-            <span class="diag-pill ${statusCls}">${app.latestStatus === 'done' ? 'Ready' : 'Failed'}</span>
           </div>
-          <div class="app-card-url mono">${escapeHtml(app.url)}</div>
-          <div class="app-card-meta">
-            <span>v${escapeHtml(app.versionName)} (${app.versionCode})</span>
-            <span>·</span>
-            <span>${app.buildCount} build${app.buildCount === 1 ? '' : 's'}</span>
-            ${app.latestJob?.apkSize ? `<span>· ${escapeHtml(app.latestJob.apkSize)}</span>` : ''}
+
+          <div class="app-row-right">
+            <span class="version-tag">v${escapeHtml(app.versionName)}</span>
+            ${dl ? `<a href="${escapeHtml(dl)}" class="btn btn-secondary btn-sm" download>Download</a>` : ''}
+            <div class="overflow-wrap">
+              <button type="button" class="preview-btn" data-app-menu-toggle="${pkg}" aria-label="App actions">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
+              </button>
+              <div class="popover-menu hidden" data-app-menu="${pkg}" role="menu">
+                <button type="button" class="popover-item" data-app-action="edit" data-pkg="${pkg}">Edit</button>
+                <button type="button" class="popover-item" data-app-action="rebuild" data-pkg="${pkg}">Rebuild</button>
+                <button type="button" class="popover-item" data-app-action="builds" data-pkg="${pkg}">View previous builds</button>
+                <hr class="popover-sep" />
+                <button type="button" class="popover-item" style="color:var(--error)" data-app-action="delete" data-pkg="${pkg}">Delete</button>
+              </div>
+            </div>
           </div>
-          <div class="app-card-actions">
-            <button type="button" class="btn btn-secondary btn-sm" data-app-action="edit" data-pkg="${pkgSafe}">Edit</button>
-            <button type="button" class="btn btn-primary btn-sm" data-app-action="rebuild" data-pkg="${pkgSafe}">Rebuild</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-app-action="duplicate" data-pkg="${pkgSafe}">Duplicate</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-app-action="rename" data-pkg="${pkgSafe}">Rename</button>
-            ${hasDl ? `<a href="${escapeHtml(app.latestJob.downloadUrl)}" class="btn btn-ghost btn-sm" download>Download</a>` : ''}
-            <button type="button" class="btn btn-danger btn-sm" data-app-action="delete" data-pkg="${pkgSafe}">Delete</button>
-          </div>
-        </article>
+        </div>
       `;
     }).join('');
   }
 
-  function renderBuildHistory() {
-    const query = (el.historySearchInput.value || '').trim().toLowerCase();
-    const filter = el.historyStatusFilter.value;
-
-    const rows = state.historyItems.filter((item) => {
-      if (filter !== 'all' && item.status !== filter) return false;
-      if (query) {
-        const hay = `${item.jobId} ${item.appName} ${item.packageName} ${item.url}`.toLowerCase();
-        if (!hay.includes(query)) return false;
-      }
-      return true;
-    });
-
-    if (rows.length === 0) {
-      el.historyTableBody.innerHTML = '<tr><td colspan="7"><div class="empty-inline">No build runs match the current filter.</div></td></tr>';
-      return;
-    }
-
-    el.historyTableBody.innerHTML = rows.map((item) => {
-      const id = escapeHtml(item.jobId);
-      const statusCls = item.status === 'done' ? 'Passed' : 'Failed';
-      const elapsed = item.elapsedMs ? `${(item.elapsedMs / 1000).toFixed(2)}s` : '—';
-      const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleString() : '—';
-      return `
-        <tr>
-          <td>
-            <div style="font-weight:600">${escapeHtml(item.appName || 'App')}</div>
-            <div class="mono" style="font-size:11px;color:var(--text-secondary)">${escapeHtml(item.packageName || '')}</div>
-          </td>
-          <td>
-            <div class="mono" style="font-size:12px">v${escapeHtml(item.versionName || '1.0.0')} (${item.versionCode || 1})</div>
-            <div class="mono" style="font-size:11px;color:var(--text-secondary)">#${escapeHtml((item.jobId || '').slice(0, 12))}</div>
-          </td>
-          <td><span class="diag-pill ${statusCls}">${escapeHtml(item.status === 'done' ? 'Success' : 'Failed')}</span></td>
-          <td>
-            <div>${escapeHtml(item.engine === 'gradle' ? 'Gradle SDK' : 'Instant Binary')}</div>
-            <div class="mono" style="font-size:11px;color:var(--text-secondary)">${elapsed}</div>
-          </td>
-          <td class="mono">${escapeHtml(item.apkSize || '—')}</td>
-          <td style="font-size:12px;color:var(--text-secondary)">${escapeHtml(dateStr)}</td>
-          <td class="text-right">
-            <div class="btn-row justify-end">
-              <button type="button" class="btn btn-ghost btn-sm" data-hist-action="logs" data-id="${id}">Logs</button>
-              ${item.downloadUrl ? `<a href="${escapeHtml(item.downloadUrl)}" class="btn btn-secondary btn-sm" download>APK</a>` : ''}
-              <button type="button" class="btn btn-ghost btn-sm" data-hist-action="retry" data-id="${id}">Load</button>
-              <button type="button" class="btn btn-danger btn-sm" data-hist-action="delete" data-id="${id}">Delete</button>
-            </div>
-          </td>
-        </tr>
-      `;
-    }).join('');
-  }
-
-  function loadAppIntoBuilder(pkg, { asDuplicate = false, triggerBuild = false } = {}) {
+  function showAppPreviousBuilds(pkg) {
     const app = state.savedApps.find((a) => a.packageName === pkg);
     if (!app) return;
-    const base = app.savedConfig ? { ...getDefaultProject(), ...app.savedConfig } : {
+    $('appBuildsTitle').textContent = `${app.appName} — Builds`;
+    el.appBuildsListBody.innerHTML = app.builds.map((b) => {
+      const id = escapeHtml(b.jobId);
+      const dateStr = b.createdAt ? new Date(b.createdAt).toLocaleString() : '—';
+      const status = b.status === 'done' ? 'Ready' : 'Failed';
+      return `
+        <div class="detail-row" style="align-items:center;padding:10px 0">
+          <div>
+            <div style="font-weight:600">v${escapeHtml(b.versionName || '1.0.0')} (${b.versionCode || 1}) · ${status}</div>
+            <div class="secondary-text">${escapeHtml(dateStr)}${b.apkSize ? ` · ${escapeHtml(b.apkSize)}` : ''}</div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-ghost btn-sm" data-hist-logs="${id}">Logs</button>
+            ${b.downloadUrl ? `<a href="${escapeHtml(b.downloadUrl)}" class="btn btn-secondary btn-sm" download>Download</a>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+    openModal('appBuildsModal');
+  }
+
+  function loadAppIntoBuilder(pkg, triggerBuild = false) {
+    const app = state.savedApps.find((a) => a.packageName === pkg);
+    if (!app) return;
+    state.project = app.savedConfig ? { ...getDefaultProject(), ...app.savedConfig } : {
       ...getDefaultProject(),
       url: app.url,
       appName: app.appName,
       packageName: app.packageName,
       themeColor: app.themeColor,
       versionName: app.versionName,
-      versionCode: app.versionCode,
     };
-    if (asDuplicate) {
-      base.appName = `${base.appName} Copy`.slice(0, 50);
-      base.packageName = `${base.packageName}copy`.slice(0, 58);
-      base.versionCode = 1;
-    }
-    state.project = base;
     state.userOverrides = { appName: true, packageName: true, themeColor: true, icon: false };
     state.savedSettingsSnapshot = extractSettingsSnapshot(state.project);
     syncFormFromProject();
     saveDraft();
     switchView('builder');
     if (triggerBuild) {
-      switchStep(4);
       startBuild();
-    } else {
-      switchStep(asDuplicate ? 2 : 1);
-      if (base.url) loadWebsitePreview(base.url);
+    } else if (state.project.url) {
+      loadWebsitePreview(state.project.url);
     }
   }
 
   // ==================== JSON IMPORT / EXPORT ====================
-  function exportProjectJson() {
+  function exportConfigJson() {
     const clean = { ...state.project };
     delete clean.iconUrl;
     delete clean.detectedFavicon;
@@ -1497,38 +1277,31 @@
     a.href = URL.createObjectURL(blob);
     a.download = `${(clean.appName || 'linktoapp').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
     a.click();
-    showToast('Project configuration exported', 'success');
   }
 
-  function handleImportJsonFile(file) {
+  function importConfigJson(file) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result || '{}'));
         const src = parsed.project || parsed;
-        if (!src || typeof src !== 'object') throw new Error('Invalid JSON structure');
+        if (!src || typeof src !== 'object') throw new Error('Invalid JSON');
         const next = getDefaultProject();
-        // Whitelist keys only
         for (const k of Object.keys(next)) {
           if (Object.prototype.hasOwnProperty.call(src, k) && typeof src[k] === typeof next[k]) {
             next[k] = src[k];
           }
         }
-        if (next.url && !validateWebUrl(next.url).valid) {
-          throw new Error('Imported URL must use http:// or https://');
-        }
-        if (next.packageName && !isValidPackageId(next.packageName)) {
-          next.packageName = suggestPackageName(next.appName, next.url);
-        }
-        next.versionCode = Math.max(1, parseInt(next.versionCode, 10) || 1);
+        if (next.url && !validateWebUrl(next.url).valid) throw new Error('Invalid URL scheme');
+        if (next.packageName && !isValidPackageId(next.packageName)) next.packageName = suggestPackageName(next.appName, next.url);
         state.project = next;
         state.userOverrides = { appName: true, packageName: true, themeColor: true, icon: false };
         state.savedSettingsSnapshot = extractSettingsSnapshot(state.project);
         syncFormFromProject();
         saveDraft();
-        showToast('Project JSON imported and validated', 'success');
-        if (next.url) analyzeWebsiteUrl(false);
+        showToast('Configuration imported', 'success');
+        if (next.url) analyseWebsite(false);
       } catch (err) {
         showToast('Import failed: ' + err.message, 'error');
       }
@@ -1536,27 +1309,31 @@
     reader.readAsText(file);
   }
 
-  // ==================== EVENT BINDINGS ====================
+  // ==================== EVENT BINDING ====================
   function bindEvents() {
-    el.navTabs.forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.view)));
     el.brandHomeLink.addEventListener('click', (e) => { e.preventDefault(); switchView('builder'); });
-    el.newAppFromDashBtn.addEventListener('click', () => {
+    el.openMyAppsBtn.addEventListener('click', () => switchView('apps'));
+    el.backToBuilderBtn.addEventListener('click', () => switchView('builder'));
+    el.newAppBtn.addEventListener('click', () => {
       state.project = getDefaultProject();
       state.lastAnalysis = null;
       state.userOverrides = { appName: false, packageName: false, themeColor: false, icon: false };
       state.savedSettingsSnapshot = extractSettingsSnapshot(state.project);
       syncFormFromProject();
+      el.urlStatusText.textContent = '';
+      el.openWebsiteDetailsBtn.classList.add('hidden');
       showPreviewState('waiting');
-      renderCompatibilityDashboard(null);
+      renderCompatibilitySummaryAndModal(null);
       switchView('builder');
-      switchStep(1);
     });
 
-    el.openDocsBtn.addEventListener('click', () => openModal('docsModal'));
-    el.openInstallGuideBtn.addEventListener('click', () => openModal('installModal'));
-    el.openSettingsShortcutBtn.addEventListener('click', openSettingsDrawer);
-    el.closeSettingsDrawerBtn.addEventListener('click', closeSettingsDrawer);
-    el.settingsDrawerBackdrop.addEventListener('click', closeSettingsDrawer);
+    el.openHeaderSettingsBtn.addEventListener('click', () => openModal('appSettingsModal'));
+    el.openAppSettingsBtn.addEventListener('click', () => openModal('appSettingsModal'));
+    el.openWebsiteDetailsBtn.addEventListener('click', () => openModal('websiteDetailsModal'));
+    el.openCompatModalBtn.addEventListener('click', () => openModal('compatModal'));
+    el.openIconEditorBtn.addEventListener('click', () => openModal('iconEditorModal'));
+    el.iconPreviewTrigger.addEventListener('click', () => openModal('iconEditorModal'));
+    el.openIconFromSettingsBtn.addEventListener('click', () => openModal('iconEditorModal'));
 
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
@@ -1567,45 +1344,73 @@
       });
     });
 
-    // Step Switcher
-    el.stepPills.forEach((p) => p.addEventListener('click', () => {
-      closeSettingsDrawer();
-      switchStep(p.dataset.step);
-    }));
-    el.stepPrevBtn.addEventListener('click', () => switchStep(state.step - 1));
-    el.stepNextBtn.addEventListener('click', () => switchStep(state.step + 1));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (state.previewExpanded) closeExpandedPreview();
+        document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+        el.previewOverflowMenu.classList.add('hidden');
+      }
+    });
 
-    // Mobile view toggles
-    el.mobileModeBtns.forEach((btn) => {
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.overflow-wrap')) {
+        el.previewOverflowMenu.classList.add('hidden');
+        document.querySelectorAll('[data-app-menu]').forEach((m) => m.classList.add('hidden'));
+      }
+    });
+
+    // Mobile switcher
+    el.mobileSwitchBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const mode = btn.dataset.mobilePane;
-        el.mobileModeBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
-        el.workspaceConfigPane.classList.toggle('is-mobile-hidden', mode === 'preview');
-        el.workspacePreviewPane.classList.toggle('is-mobile-visible', mode === 'preview');
+        el.mobileSwitchBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+        el.configCol.classList.toggle('is-mobile-hidden', mode === 'preview');
+        el.previewCol.classList.toggle('is-mobile-active', mode === 'preview');
       });
     });
-    el.mobileBuildCtaBtn.addEventListener('click', () => {
-      switchStep(4);
-      startBuild();
-    });
 
-    // Import / Export
-    el.exportConfigBtn.addEventListener('click', exportProjectJson);
-    el.importConfigBtn.addEventListener('click', () => el.importConfigFileInput.click());
-    el.importConfigFileInput.addEventListener('change', (e) => {
-      handleImportJsonFile(e.target.files[0]);
-      e.target.value = '';
+    // URL controls (instant automatic analysis on any paste)
+    let lastPasteAt = 0;
+    let lastPastedUrl = '';
+    function triggerAutoAnalyseOnPaste(candidateText) {
+      const raw = (candidateText !== undefined ? candidateText : el.urlInput.value || '').trim();
+      const check = validateWebUrl(raw);
+      const now = Date.now();
+      if (check.valid && !(lastPastedUrl === check.url && now - lastPasteAt < 500)) {
+        lastPastedUrl = check.url;
+        lastPasteAt = now;
+        if (candidateText !== undefined) {
+          el.urlInput.value = raw;
+          el.clearUrlBtn.classList.remove('hidden');
+        }
+        analyseWebsite(false);
+      }
+    }
+    el.urlInput.addEventListener('paste', (e) => {
+      const clipText = e.clipboardData ? e.clipboardData.getData('text') : '';
+      if (clipText && validateWebUrl(clipText).valid) {
+        e.preventDefault();
+        el.urlInput.value = clipText.trim();
+        el.clearUrlBtn.classList.remove('hidden');
+        triggerAutoAnalyseOnPaste(clipText);
+      } else {
+        setTimeout(() => triggerAutoAnalyseOnPaste(), 20);
+      }
     });
-
-    // Step 1 URL controls
-    el.urlInput.addEventListener('input', () => {
+    el.urlInput.addEventListener('input', (e) => {
       el.clearUrlBtn.classList.toggle('hidden', !el.urlInput.value);
       state.project.url = el.urlInput.value;
-      updateBuildReadiness();
+      updateBuildButtonState();
       saveDraft();
+      if (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop') {
+        setTimeout(() => triggerAutoAnalyseOnPaste(), 20);
+      }
     });
     el.urlInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') analyzeWebsiteUrl(false);
+      if (e.key === 'Enter') {
+        lastPastedUrl = '';
+        analyseWebsite(false);
+      }
     });
     el.pasteUrlBtn.addEventListener('click', async () => {
       try {
@@ -1613,98 +1418,200 @@
         if (text) {
           el.urlInput.value = text.trim();
           el.clearUrlBtn.classList.remove('hidden');
-          analyzeWebsiteUrl(false);
+          lastPastedUrl = '';
+          analyseWebsite(false);
         }
       } catch {
-        showToast('Clipboard access denied by browser', 'warning');
+        showToast('Clipboard access unavailable', 'warning');
       }
     });
     el.clearUrlBtn.addEventListener('click', () => {
       el.urlInput.value = '';
       state.project.url = '';
+      lastPastedUrl = '';
       el.clearUrlBtn.classList.add('hidden');
-      el.urlConnBadge.className = 'conn-badge';
-      el.urlConnBadge.textContent = 'Waiting for URL';
-      el.detectedMetaCard.classList.add('hidden');
+      el.urlStatusText.className = 'status-text';
+      el.urlStatusText.textContent = 'Paste a link to automatically analyse website metadata.';
+      el.openWebsiteDetailsBtn.classList.add('hidden');
       showPreviewState('waiting');
-      updateBuildReadiness();
+      renderCompatibilitySummaryAndModal(null);
+      updateBuildButtonState();
       saveDraft();
     });
-    el.analyzeBtn.addEventListener('click', () => analyzeWebsiteUrl(false));
-    el.syncDetectedBtn.addEventListener('click', () => {
-      if (state.lastAnalysis) {
-        applyDetectedMetadata(state.lastAnalysis, true);
-        showToast('Applied detected website values', 'success');
-      }
-    });
+    el.analyseBtn.addEventListener('click', () => analyseWebsite(false));
+    el.rerunCompatBtn.addEventListener('click', () => analyseWebsite(false));
 
-    el.exampleUrlSelect.addEventListener('change', () => {
-      if (el.exampleUrlSelect.value) {
-        el.urlInput.value = el.exampleUrlSelect.value;
-        el.clearUrlBtn.classList.remove('hidden');
-        analyzeWebsiteUrl(false);
-        el.exampleUrlSelect.value = '';
-      }
-    });
-
-    el.templateSelect.addEventListener('change', () => {
-      const preset = TEMPLATES[el.templateSelect.value];
-      if (preset) {
-        Object.assign(state.project, preset);
-        syncFormFromProject();
-        saveDraft();
-        showToast(`Applied ${el.templateSelect.options[el.templateSelect.selectedIndex].text.split('(')[0].trim()} preset`, 'success');
-      }
-    });
-
-    // Step 2 Identity & Color controls
+    // Main-screen Identity & Basic Settings Controls
     el.appNameInput.addEventListener('input', () => {
       state.userOverrides.appName = true;
       state.project.appName = el.appNameInput.value;
       updateIdentityVisuals();
       updatePreviewChrome();
-      updateBuildReadiness();
+      updateBuildButtonState();
       saveDraft();
     });
+    el.mainPackageInput.addEventListener('input', () => {
+      state.userOverrides.packageName = true;
+      const val = el.mainPackageInput.value.toLowerCase();
+      state.project.packageName = val;
+      el.packageNameInput.value = val;
+      updateIdentityVisuals();
+      updateBuildButtonState();
+      updateUnsavedDot();
+      saveDraft();
+    });
+    el.mainAutoPkgBtn.addEventListener('click', () => {
+      const suggested = suggestPackageName(state.project.appName, state.project.url);
+      state.project.packageName = suggested;
+      el.mainPackageInput.value = suggested;
+      el.packageNameInput.value = suggested;
+      updateIdentityVisuals();
+      updateBuildButtonState();
+      updateUnsavedDot();
+      saveDraft();
+    });
+    el.mainVersionInput.addEventListener('input', () => {
+      state.project.versionName = el.mainVersionInput.value;
+      el.versionNameInput.value = el.mainVersionInput.value;
+      updateUnsavedDot();
+      saveDraft();
+    });
+    el.mainOrientationSelect.addEventListener('change', () => {
+      state.project.orientation = el.mainOrientationSelect.value;
+      syncFormFromProject();
+      saveDraft();
+    });
+    el.mainThemePicker.addEventListener('input', () => {
+      state.userOverrides.themeColor = true;
+      const hex = el.mainThemePicker.value.toUpperCase();
+      state.project.themeColor = hex;
+      el.themeColorPicker.value = hex;
+      el.themeColorHex.value = hex;
+      updateIdentityVisuals();
+      updatePreviewChrome();
+      updateUnsavedDot();
+      saveDraft();
+    });
+    el.basicSettingChecks.forEach((chk) => {
+      chk.addEventListener('change', () => {
+        state.project[chk.dataset.basicSetting] = chk.checked;
+        syncFormFromProject();
+        saveDraft();
+      });
+    });
+    el.mainToggleDark.addEventListener('change', () => {
+      state.project.darkMode = el.mainToggleDark.checked ? 'always' : 'off';
+      syncFormFromProject();
+      saveDraft();
+    });
+
+    // Build & Progress
+    el.generateApkBtn.addEventListener('click', startBuild);
+    el.retryBuildBtn.addEventListener('click', startBuild);
+    el.viewBuildLogsBtn.addEventListener('click', () => openModal('logsModal'));
+    el.openLogsFromSuccessBtn.addEventListener('click', () => openModal('logsModal'));
+    el.downloadApkBtn.addEventListener('click', () => downloadBuiltApk());
+    el.toggleQrBtn.addEventListener('click', () => el.successQrSection.classList.toggle('hidden'));
+    el.toggleBuildDetailsBtn.addEventListener('click', () => el.successDetailsSection.classList.toggle('hidden'));
+    el.copyApkLinkBtn.addEventListener('click', async () => {
+      const rel = state.lastBuildResult?.downloadUrl;
+      if (!rel) {
+        showToast('Direct download only on serverless builds', 'warning');
+        return;
+      }
+      const full = `${location.origin}${rel}`;
+      try {
+        await navigator.clipboard.writeText(full);
+        showToast('Download link copied', 'success');
+      } catch {
+        showToast(full, 'success');
+      }
+    });
+
+    // Preview controls
+    el.previewRefreshBtn.addEventListener('click', () => loadWebsitePreview(state.project.url));
+    el.expandedRefreshBtn.addEventListener('click', () => loadWebsitePreview(state.project.url));
+    el.overlayRetryBtn.addEventListener('click', () => loadWebsitePreview(state.project.url));
+    el.offlineSimRetryBtn.addEventListener('click', () => setPreviewLayer('live'));
+    el.phoneReloadBtn.addEventListener('click', () => loadWebsitePreview(state.project.url));
+    el.phoneSysHomeBtn.addEventListener('click', () => loadWebsitePreview(state.project.url));
+    el.phoneBackBtn.addEventListener('click', () => { try { el.phoneIframe.contentWindow.history.back(); } catch { } });
+    el.phoneSysBackBtn.addEventListener('click', () => { try { el.phoneIframe.contentWindow.history.back(); } catch { } });
+
+    function toggleOrientation() {
+      state.previewOrientation = state.previewOrientation === 'portrait' ? 'landscape' : 'portrait';
+      el.previewOrientationBtn.classList.toggle('is-active', state.previewOrientation === 'landscape');
+      updatePreviewChrome();
+    }
+    el.previewOrientationBtn.addEventListener('click', toggleOrientation);
+    el.expandedOrientBtn.addEventListener('click', toggleOrientation);
+    el.previewExpandBtn.addEventListener('click', openExpandedPreview);
+    el.closeExpandedPreviewBtn.addEventListener('click', closeExpandedPreview);
+
+    el.previewOverflowBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = el.previewOverflowMenu.classList.toggle('hidden');
+      el.previewOverflowBtn.setAttribute('aria-expanded', String(!open));
+    });
+    document.querySelectorAll('[data-preview-mode]').forEach((item) => {
+      item.addEventListener('click', () => {
+        setPreviewLayer(item.dataset.previewMode);
+        el.previewOverflowMenu.classList.add('hidden');
+      });
+    });
+    el.togglePreviewDarkBtn.addEventListener('click', () => {
+      state.previewDarkSurface = !state.previewDarkSurface;
+      el.togglePreviewDarkBtn.classList.toggle('is-active', state.previewDarkSurface);
+      el.previewOverflowMenu.classList.add('hidden');
+      updatePreviewChrome();
+    });
+
+    // Settings Dialog Controls
+    el.settingsTabs.forEach((t) => t.addEventListener('click', () => switchSettingsTab(t.dataset.stab)));
     el.packageNameInput.addEventListener('input', () => {
       state.userOverrides.packageName = true;
       state.project.packageName = el.packageNameInput.value.toLowerCase();
+      el.mainPackageInput.value = state.project.packageName;
       updateIdentityVisuals();
-      updateBuildReadiness();
+      updateBuildButtonState();
+      updateUnsavedDot();
       saveDraft();
     });
     el.autoPackageBtn.addEventListener('click', () => {
       state.project.packageName = suggestPackageName(state.project.appName, state.project.url);
       el.packageNameInput.value = state.project.packageName;
+      el.mainPackageInput.value = state.project.packageName;
       updateIdentityVisuals();
-      updateBuildReadiness();
+      updateBuildButtonState();
+      updateUnsavedDot();
       saveDraft();
     });
     el.versionNameInput.addEventListener('input', () => {
       state.project.versionName = el.versionNameInput.value;
-      updateIdentityVisuals();
-      updateBuildReadiness();
+      el.mainVersionInput.value = el.versionNameInput.value;
+      updateUnsavedDot();
       saveDraft();
     });
     el.versionCodeInput.addEventListener('input', () => {
       state.project.versionCode = Math.max(1, parseInt(el.versionCodeInput.value, 10) || 1);
-      updateIdentityVisuals();
-      updateBuildReadiness();
+      updateBuildButtonState();
+      updateUnsavedDot();
       saveDraft();
     });
     el.appDescriptionInput.addEventListener('input', () => {
       state.project.description = el.appDescriptionInput.value;
+      updateUnsavedDot();
       saveDraft();
     });
 
-    // Color pickers
     function bindColorPair(picker, hexInput, prop, allowEmpty = false) {
       picker.addEventListener('input', () => {
         if (prop === 'themeColor') state.userOverrides.themeColor = true;
         state.project[prop] = picker.value.toUpperCase();
-        hexInput.value = picker.value.toUpperCase();
+        hexInput.value = state.project[prop];
         updateIdentityVisuals();
         updatePreviewChrome();
+        updateUnsavedDot();
         saveDraft();
       });
       hexInput.addEventListener('input', () => {
@@ -1712,16 +1619,18 @@
         if (allowEmpty && !val) {
           state.project[prop] = '';
           updatePreviewChrome();
+          updateUnsavedDot();
           saveDraft();
           return;
         }
         if (isValidHex(val)) {
           if (prop === 'themeColor') state.userOverrides.themeColor = true;
-          const norm = normalizeHex(val, '#34D399');
+          const norm = normalizeHex(val, '#35D399');
           state.project[prop] = norm;
           picker.value = norm;
           updateIdentityVisuals();
           updatePreviewChrome();
+          updateUnsavedDot();
           saveDraft();
         }
       });
@@ -1735,10 +1644,102 @@
       state.project.statusBarColor = '';
       el.statusBarColorHex.value = '';
       updatePreviewChrome();
+      updateUnsavedDot();
+      saveDraft();
+    });
+    el.splashEnabledCheck.addEventListener('change', () => {
+      state.project.splashEnabled = el.splashEnabledCheck.checked;
+      updateUnsavedDot();
+      saveDraft();
+    });
+    el.splashDurationRange.addEventListener('input', () => {
+      state.project.splashDuration = Number(el.splashDurationRange.value);
+      el.splashDurationVal.textContent = `${state.project.splashDuration}ms`;
+      updateUnsavedDot();
+      saveDraft();
+    });
+    el.offlineHeadingInput.addEventListener('input', () => {
+      state.project.offlineHeading = el.offlineHeadingInput.value;
+      updatePreviewChrome();
+      updateUnsavedDot();
+      saveDraft();
+    });
+    el.offlineDescriptionInput.addEventListener('input', () => {
+      state.project.offlineDescription = el.offlineDescriptionInput.value;
+      updatePreviewChrome();
+      updateUnsavedDot();
+      saveDraft();
+    });
+    el.offlineRetryTextInput.addEventListener('input', () => {
+      state.project.offlineRetryText = el.offlineRetryTextInput.value;
+      updatePreviewChrome();
+      updateUnsavedDot();
       saveDraft();
     });
 
-    // Icon Editor
+    document.querySelectorAll('[data-setting]').forEach((ctrl) => {
+      const evt = ctrl.type === 'text' ? 'input' : 'change';
+      ctrl.addEventListener(evt, () => {
+        const k = ctrl.dataset.setting;
+        state.project[k] = ctrl.type === 'checkbox' ? ctrl.checked : ctrl.value;
+        if (k === 'orientation') el.mainOrientationSelect.value = state.project.orientation;
+        updateIdentityVisuals();
+        updatePreviewChrome();
+        updateUnsavedDot();
+        saveDraft();
+      });
+    });
+    document.querySelectorAll('[data-perm]').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        const set = new Set(state.project.permissions || []);
+        if (chk.checked) set.add(chk.dataset.perm);
+        else set.delete(chk.dataset.perm);
+        state.project.permissions = Array.from(set);
+        updateUnsavedDot();
+        saveDraft();
+      });
+    });
+
+    el.exampleUrlSelect.addEventListener('change', () => {
+      if (el.exampleUrlSelect.value) {
+        el.urlInput.value = el.exampleUrlSelect.value;
+        el.clearUrlBtn.classList.remove('hidden');
+        el.exampleUrlSelect.value = '';
+        closeModal('appSettingsModal');
+        analyseWebsite(false);
+      }
+    });
+    el.templateSelect.addEventListener('change', () => {
+      const preset = TEMPLATES[el.templateSelect.value];
+      if (preset) {
+        Object.assign(state.project, preset);
+        syncFormFromProject();
+        saveDraft();
+        showToast('Preset applied', 'success');
+      }
+    });
+    el.exportConfigBtn.addEventListener('click', exportConfigJson);
+    el.importConfigBtn.addEventListener('click', () => el.importConfigFileInput.click());
+    el.importConfigFileInput.addEventListener('change', (e) => {
+      importConfigJson(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    el.resetSettingsBtn.addEventListener('click', () => {
+      Object.assign(state.project, getDefaultSettings());
+      syncFormFromProject();
+      saveDraft();
+      showToast('Settings reset to defaults', 'success');
+    });
+    el.saveSettingsBtn.addEventListener('click', () => {
+      state.savedSettingsSnapshot = extractSettingsSnapshot(state.project);
+      updateUnsavedDot();
+      saveDraft();
+      closeModal('appSettingsModal');
+      showToast('Settings saved', 'success');
+    });
+
+    // Icon Dialog Controls
     el.uploadIconBtn.addEventListener('click', () => el.iconFileInput.click());
     el.iconFileInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
@@ -1749,8 +1750,6 @@
         state.project.iconUrl = String(reader.result || '');
         loadCropImageSource(state.project.iconUrl);
         updateIdentityVisuals();
-        updatePreviewChrome();
-        saveDraft();
       };
       reader.readAsDataURL(file);
       e.target.value = '';
@@ -1760,11 +1759,8 @@
         state.project.iconUrl = state.project.detectedFavicon;
         loadCropImageSource(state.project.iconUrl);
         updateIdentityVisuals();
-        updatePreviewChrome();
-        saveDraft();
-        showToast('Restored website favicon', 'success');
       } else {
-        analyzeWebsiteUrl(true);
+        analyseWebsite(true);
       }
     });
     el.resetIconBtn.addEventListener('click', () => {
@@ -1774,41 +1770,34 @@
       el.iconBgColorHex.value = '';
       loadCropImageSource('');
       updateIdentityVisuals();
-      updatePreviewChrome();
-      saveDraft();
     });
-    el.shapeSegBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.project.iconShape = btn.dataset.iconShape;
-        el.shapeSegBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
-        saveDraft();
-      });
-    });
+    el.shapeSegBtns.forEach((b) => b.addEventListener('click', () => {
+      state.project.iconShape = b.dataset.iconShape;
+      el.shapeSegBtns.forEach((x) => x.classList.toggle('is-active', x === b));
+      updateUnsavedDot();
+    }));
     el.iconBgColorPicker.addEventListener('input', () => {
       state.project.iconBgColor = el.iconBgColorPicker.value.toUpperCase();
       el.iconBgColorHex.value = state.project.iconBgColor;
       redrawCropCanvas();
       updateIdentityVisuals();
-      saveDraft();
     });
     el.iconBgColorHex.addEventListener('input', () => {
       const val = el.iconBgColorHex.value.trim();
       if (!val) state.project.iconBgColor = '';
-      else if (isValidHex(val)) state.project.iconBgColor = normalizeHex(val, '#15171C');
+      else if (isValidHex(val)) state.project.iconBgColor = normalizeHex(val, '#15171B');
       redrawCropCanvas();
       updateIdentityVisuals();
-      saveDraft();
     });
     el.clearIconBgBtn.addEventListener('click', () => {
       state.project.iconBgColor = '';
       el.iconBgColorHex.value = '';
       redrawCropCanvas();
       updateIdentityVisuals();
-      saveDraft();
     });
     el.iconZoomRange.addEventListener('input', () => {
       state.cropZoom = parseFloat(el.iconZoomRange.value) || 1;
-      el.iconZoomValue.textContent = `${state.cropZoom.toFixed(2).replace(/\.00$/, '.0')}x`;
+      el.iconZoomValue.textContent = `${state.cropZoom.toFixed(1)}x`;
       redrawCropCanvas();
     });
     el.resetIconCropBtn.addEventListener('click', () => {
@@ -1819,9 +1808,6 @@
       el.iconZoomValue.textContent = '1.0x';
       redrawCropCanvas();
     });
-    el.applyIconCropBtn.addEventListener('click', exportCroppedIconToProject);
-
-    // Canvas Drag for Icon Crop
     el.iconCropCanvas.addEventListener('pointerdown', (e) => {
       state.draggingCrop = true;
       state.dragStartX = e.clientX - state.cropPanX;
@@ -1835,244 +1821,60 @@
       redrawCropCanvas();
     });
     el.iconCropCanvas.addEventListener('pointerup', () => { state.draggingCrop = false; });
+    el.saveIconDialogBtn.addEventListener('click', applyIconDialogChanges);
 
-    // Splash & Offline accordions
-    el.splashEnabledCheck.addEventListener('change', () => {
-      state.project.splashEnabled = el.splashEnabledCheck.checked;
-      el.splashSummaryTag.textContent = state.project.splashEnabled ? `Enabled · ${state.project.splashDuration}ms` : 'Disabled';
-      saveDraft();
-    });
-    el.splashDurationRange.addEventListener('input', () => {
-      state.project.splashDuration = Number(el.splashDurationRange.value);
-      el.splashDurationVal.textContent = `${state.project.splashDuration}ms`;
-      el.splashSummaryTag.textContent = state.project.splashEnabled ? `Enabled · ${state.project.splashDuration}ms` : 'Disabled';
-      saveDraft();
-    });
-    el.previewSplashBtn.addEventListener('click', () => setPreviewLayer('splash'));
-
-    el.offlinePageCheck.addEventListener('change', () => {
-      state.project.offlinePage = el.offlinePageCheck.checked;
-      el.offlineNetworkCheck.checked = state.project.offlinePage;
-      el.offlineSummaryTag.textContent = state.project.offlinePage ? 'Native Fallback On' : 'Disabled';
-      updateUnsavedIndicator();
-      saveDraft();
-    });
-    el.offlineHeadingInput.addEventListener('input', () => {
-      state.project.offlineHeading = el.offlineHeadingInput.value;
-      updatePreviewChrome();
-      saveDraft();
-    });
-    el.offlineDescriptionInput.addEventListener('input', () => {
-      state.project.offlineDescription = el.offlineDescriptionInput.value;
-      updatePreviewChrome();
-      saveDraft();
-    });
-    el.offlineRetryTextInput.addEventListener('input', () => {
-      state.project.offlineRetryText = el.offlineRetryTextInput.value;
-      updatePreviewChrome();
-      saveDraft();
-    });
-    el.previewOfflineBtn.addEventListener('click', () => setPreviewLayer('offline'));
-
-    // Step 3 Settings tabs & controls
-    el.settingsTabs.forEach((tab) => tab.addEventListener('click', () => switchSettingsTab(tab.dataset.stab)));
-    document.querySelectorAll('[data-setting]').forEach((ctrl) => {
-      const evt = ctrl.type === 'text' ? 'input' : 'change';
-      ctrl.addEventListener(evt, () => {
-        const key = ctrl.dataset.setting;
-        state.project[key] = ctrl.type === 'checkbox' ? ctrl.checked : ctrl.value;
-        if (key === 'offlinePage') {
-          el.offlinePageCheck.checked = state.project.offlinePage;
-          el.offlineSummaryTag.textContent = state.project.offlinePage ? 'Native Fallback On' : 'Disabled';
-        }
-        updatePreviewChrome();
-        updateBuildReadiness();
-        updateUnsavedIndicator();
-        saveDraft();
-      });
-    });
-    document.querySelectorAll('[data-perm]').forEach((chk) => {
-      chk.addEventListener('change', () => {
-        const set = new Set(state.project.permissions || []);
-        if (chk.checked) set.add(chk.dataset.perm);
-        else set.delete(chk.dataset.perm);
-        state.project.permissions = Array.from(set);
-        updateUnsavedIndicator();
-        saveDraft();
-      });
-    });
-
-    el.resetSettingsBtn.addEventListener('click', () => {
-      const defaults = getDefaultSettings();
-      Object.assign(state.project, defaults);
-      syncFormFromProject();
-      saveDraft();
-      showToast('Settings restored to recommended defaults', 'success');
-    });
-    el.saveSettingsBtn.addEventListener('click', () => {
-      state.savedSettingsSnapshot = extractSettingsSnapshot(state.project);
-      updateUnsavedIndicator();
-      saveDraft();
-      showToast('Settings saved', 'success');
-      if (state.drawerOpen) closeSettingsDrawer();
-    });
-
-    // Step 4 Diagnostics & Build
-    el.rerunCompatBtn.addEventListener('click', () => analyzeWebsiteUrl(false));
-    el.buildApkBtn.addEventListener('click', startBuild);
-    el.downloadApkBtn.addEventListener('click', () => triggerApkDownload());
-    el.copyDownloadLinkBtn.addEventListener('click', async () => {
-      const rel = state.lastBuildResult?.downloadUrl;
-      if (!rel) {
-        showToast('Direct URL unavailable on ephemeral serverless builds; use Download APK.', 'warning');
+    // My Apps Delegation
+    el.appsSearchInput.addEventListener('input', renderMyApps);
+    el.myAppsList.addEventListener('click', (e) => {
+      const toggleBtn = e.target.closest('[data-app-menu-toggle]');
+      if (toggleBtn) {
+        e.stopPropagation();
+        const pkg = toggleBtn.dataset.appMenuToggle;
+        document.querySelectorAll('[data-app-menu]').forEach((menu) => {
+          if (menu.dataset.appMenu === pkg) menu.classList.toggle('hidden');
+          else menu.classList.add('hidden');
+        });
         return;
       }
-      const full = `${location.origin}${rel}`;
-      try {
-        await navigator.clipboard.writeText(full);
-        showToast('Download URL copied to clipboard', 'success');
-      } catch {
-        showToast(full, 'success');
-      }
-    });
-    el.viewResultLogsBtn.addEventListener('click', () => {
-      el.modalLogsPre.textContent = (state.lastBuildResult?.logs || []).join('\n') || 'No logs recorded.';
-      openModal('logsModal');
-    });
 
-    // Preview Toolbar
-    el.orientPortraitBtn.addEventListener('click', () => {
-      state.previewOrientation = 'portrait';
-      el.orientPortraitBtn.classList.add('is-active');
-      el.orientLandscapeBtn.classList.remove('is-active');
-      updatePreviewChrome();
-    });
-    el.orientLandscapeBtn.addEventListener('click', () => {
-      state.previewOrientation = 'landscape';
-      el.orientLandscapeBtn.classList.add('is-active');
-      el.orientPortraitBtn.classList.remove('is-active');
-      updatePreviewChrome();
-    });
-    el.previewSizeSelect.addEventListener('change', () => {
-      state.previewSize = el.previewSizeSelect.value;
-      updatePreviewChrome();
-    });
-    el.previewZoomSelect.addEventListener('change', () => {
-      state.previewZoom = parseFloat(el.previewZoomSelect.value) || 1;
-      updatePreviewChrome();
-    });
-    el.previewLayerBtns.forEach((btn) => btn.addEventListener('click', () => setPreviewLayer(btn.dataset.previewLayer)));
-    el.previewThemeToggleBtn.addEventListener('click', () => {
-      state.previewDarkSurface = !state.previewDarkSurface;
-      el.previewThemeToggleBtn.classList.toggle('is-active', state.previewDarkSurface);
-      updatePreviewChrome();
-    });
-    el.previewRefreshBtn.addEventListener('click', () => loadWebsitePreview(state.project.url));
-    el.overlayRetryBtn.addEventListener('click', () => loadWebsitePreview(state.project.url));
-    el.offlineSimRetryBtn.addEventListener('click', () => setPreviewLayer('live'));
-    el.previewFullscreenBtn.addEventListener('click', () => {
-      state.previewFullscreen = !state.previewFullscreen;
-      el.previewShell.classList.toggle('is-fullscreen', state.previewFullscreen);
-      el.previewFullscreenBtn.classList.toggle('is-active', state.previewFullscreen);
-    });
+      const actionBtn = e.target.closest('[data-app-action]');
+      if (!actionBtn) return;
+      const pkg = actionBtn.dataset.pkg;
+      const action = actionBtn.dataset.appAction;
+      document.querySelectorAll('[data-app-menu]').forEach((m) => m.classList.add('hidden'));
 
-    function navigateBackPreview() {
-      try { el.phoneIframe.contentWindow.history.back(); } catch { }
-    }
-    el.phoneToolbarBack.addEventListener('click', navigateBackPreview);
-    el.phoneNavBackBtn.addEventListener('click', navigateBackPreview);
-    el.phoneToolbarRefresh.addEventListener('click', () => loadWebsitePreview(state.project.url));
-    el.phoneNavHomeBtn.addEventListener('click', () => loadWebsitePreview(state.project.url));
-
-    // Dashboards filters & delegation
-    el.appsSearchInput.addEventListener('input', renderMyApps);
-    el.appsFilterSelect.addEventListener('change', renderMyApps);
-    el.appsSortSelect.addEventListener('change', renderMyApps);
-
-    el.myAppsGrid.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-app-action]');
-      if (!btn) return;
-      const pkg = btn.dataset.pkg;
-      const action = btn.dataset.appAction;
-      if (action === 'edit') loadAppIntoBuilder(pkg);
-      else if (action === 'duplicate') loadAppIntoBuilder(pkg, { asDuplicate: true });
-      else if (action === 'rebuild') loadAppIntoBuilder(pkg, { triggerBuild: true });
-      else if (action === 'rename') {
-        const app = state.savedApps.find((a) => a.packageName === pkg);
+      if (action === 'edit') loadAppIntoBuilder(pkg, false);
+      else if (action === 'rebuild') loadAppIntoBuilder(pkg, true);
+      else if (action === 'builds') showAppPreviousBuilds(pkg);
+      else if (action === 'delete') {
         showActionDialog({
-          title: 'Rename Application',
-          message: `Update the project display name for ${pkg}.`,
-          showInput: true,
-          inputLabel: 'Application Name',
-          inputValue: app?.appName || '',
-          confirmLabel: 'Save Name',
-          onConfirm: (newName) => {
-            if (!newName) return;
-            try {
-              const saved = JSON.parse(localStorage.getItem(APPS_KEY) || '[]');
-              const existing = saved.find((s) => s.packageName === pkg);
-              if (existing) existing.appName = newName;
-              else saved.unshift({ ...getDefaultProject(), packageName: pkg, appName: newName, url: app?.url || '' });
-              localStorage.setItem(APPS_KEY, JSON.stringify(saved));
-            } catch { }
-            const target = state.savedApps.find((a) => a.packageName === pkg);
-            if (target) target.appName = newName;
-            renderMyApps();
-            showToast('App name updated', 'success');
-          },
-        });
-      } else if (action === 'delete') {
-        showActionDialog({
-          title: 'Delete App Builds',
-          message: `Remove all build entries for ${pkg} from build history?`,
-          confirmLabel: 'Delete Builds',
-          danger: true,
-          onConfirm: async () => {
-            const matching = state.historyItems.filter((h) => h.packageName === pkg);
-            for (const item of matching) {
-              await fetch(`/api/history/${encodeURIComponent(item.jobId)}`, { method: 'DELETE' });
-            }
-            await loadHistoryAndRefreshDashboards();
-            showToast('Removed app builds from history', 'success');
-          },
-        });
-      }
-    });
-
-    el.historySearchInput.addEventListener('input', renderBuildHistory);
-    el.historyStatusFilter.addEventListener('change', renderBuildHistory);
-    el.refreshHistoryBtn.addEventListener('click', loadHistoryAndRefreshDashboards);
-
-    el.historyTableBody.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-hist-action]');
-      if (!btn) return;
-      const id = btn.dataset.id;
-      const action = btn.dataset.histAction;
-      const item = state.historyItems.find((h) => h.jobId === id);
-      if (!item) return;
-
-      if (action === 'logs') {
-        el.modalLogsPre.textContent = (item.logs || []).join('\n') || item.error || 'No logs saved for this run.';
-        openModal('logsModal');
-      } else if (action === 'retry') {
-        loadAppIntoBuilder(item.packageName || item.jobId, { triggerBuild: false });
-      } else if (action === 'delete') {
-        showActionDialog({
-          title: 'Delete Build Record',
-          message: `Remove build #${id.slice(0, 10)} (${item.appName || 'App'})?`,
+          title: 'Delete App',
+          message: `Remove builds for ${pkg} from My Apps?`,
           confirmLabel: 'Delete',
           danger: true,
           onConfirm: async () => {
-            await fetch(`/api/history/${encodeURIComponent(id)}`, { method: 'DELETE' });
-            await loadHistoryAndRefreshDashboards();
-            showToast('Build record deleted', 'success');
+            const matching = state.historyItems.filter((h) => h.packageName === pkg);
+            for (const h of matching) {
+              await fetch(`/api/history/${encodeURIComponent(h.jobId)}`, { method: 'DELETE' });
+            }
+            await loadHistory();
+            showToast('App removed', 'success');
           },
         });
       }
     });
+
+    el.appBuildsListBody.addEventListener('click', (e) => {
+      const logBtn = e.target.closest('[data-hist-logs]');
+      if (!logBtn) return;
+      const item = state.historyItems.find((h) => h.jobId === logBtn.dataset.histLogs);
+      if (!item) return;
+      el.modalLogsPre.textContent = (item.logs || []).join('\n') || item.error || 'No logs recorded.';
+      openModal('logsModal');
+    });
   }
 
-  // ==================== BOOTSTRAP ====================
+  // ==================== BOOT ====================
   async function init() {
     loadDraft();
     state.savedSettingsSnapshot = extractSettingsSnapshot(state.project);
@@ -2087,33 +1889,29 @@
       if (engRes.ok) {
         state.engineInfo = await engRes.json();
         const eng = state.engineInfo;
-        el.engineStatusDot.className = `status-dot ${eng.instantAvailable ? 'is-ready' : 'is-warn'}`;
-        el.engineStatusText.textContent = eng.gradleAvailable
-          ? 'Instant + Local SDK'
+        el.systemInfoText.textContent = eng.gradleAvailable
+          ? 'Instant Binary + Local Gradle SDK'
           : eng.instantAvailable
-            ? 'Instant Engine Ready'
-            : 'Local SDK Only';
+            ? 'Instant Binary Ready'
+            : 'Local Gradle Only';
         if (!eng.gradleAvailable) {
           el.gradleEngineOption.disabled = true;
-          el.gradleEngineOption.textContent = 'Local Android Gradle SDK (Unavailable on host)';
+          el.gradleEngineOption.textContent = 'Local Gradle SDK (Unavailable)';
           if (state.project.engine === 'gradle') state.project.engine = 'instant';
         }
       }
       if (sigRes.ok) {
-        const sig = await sigRes.json();
-        const shortFp = sig.certSha256 ? `${sig.certSha256.slice(0, 16)}...` : 'Server-managed';
-        el.signingFingerprintSummary.textContent = `${sig.subjectDn} · ${shortFp}`;
-        el.advancedSignerMeta.textContent = `${sig.algorithm} (${shortFp})`;
+        state.signingMeta = await sigRes.json();
+        const fp = state.signingMeta.certSha256 ? `${state.signingMeta.certSha256.slice(0, 18)}...` : 'Server-managed';
+        el.signingInfoText.textContent = `${state.signingMeta.subjectDn} (${fp})`;
       }
     } catch {
-      el.engineStatusDot.className = 'status-dot is-error';
-      el.engineStatusText.textContent = 'Server Offline';
+      el.systemInfoText.textContent = 'Offline';
     }
 
-    await loadHistoryAndRefreshDashboards();
-    if (state.project.url) {
-      el.urlConnBadge.textContent = 'Draft Loaded';
-      loadWebsitePreview(state.project.url);
+    await loadHistory();
+    if (state.project.url && validateWebUrl(state.project.url).valid) {
+      analyseWebsite(false);
     } else {
       showPreviewState('waiting');
     }

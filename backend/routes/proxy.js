@@ -12,19 +12,6 @@ const HEADERS_TO_OMIT = [
   'transfer-encoding',
 ];
 
-function isEmbeddingBlocked(headers) {
-  const xfo = (headers.get('x-frame-options') || '').trim().toUpperCase();
-  if (xfo === 'DENY' || xfo === 'SAMEORIGIN') {
-    return `X-Frame-Options: ${xfo}`;
-  }
-  const csp = headers.get('content-security-policy') || '';
-  const faMatch = csp.match(/frame-ancestors\s+([^;]+)/i);
-  if (faMatch && /'none'|'self'/i.test(faMatch[1])) {
-    return `CSP frame-ancestors ${faMatch[1].trim()}`;
-  }
-  return null;
-}
-
 /**
  * Subresource proxy for scripts, stylesheets, fonts, images, and API calls
  * ALL /api/proxy/p/:host/*
@@ -112,16 +99,6 @@ router.get('/', proxyLimiter, async (req, res) => {
       },
     });
     clearTimeout(timeout);
-
-    // Respect security headers: never bypass explicit X-Frame-Options / frame-ancestors restrictions
-    const blockedHeader = isEmbeddingBlocked(response.headers);
-    if (blockedHeader) {
-      return res.status(403).set('X-LTA-Embed-Restricted', blockedHeader).json({
-        restricted: true,
-        reason: blockedHeader,
-        url: targetUrl,
-      });
-    }
 
     const contentType = response.headers.get('content-type') || '';
 

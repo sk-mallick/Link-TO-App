@@ -131,8 +131,9 @@
 
                 <ImageView
                     android:id="@+id/splashLogo"
-                    android:layout_width="112dp"
-                    android:layout_height="112dp"
+                    android:layout_width="216dp"
+                    android:layout_height="216dp"
+                    android:scaleType="fitCenter"
                     android:src="@mipmap/ic_launcher"
                     android:contentDescription="App Logo" />
 
@@ -142,6 +143,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
                     android:text=""
+                    android:visibility="gone"
                     android:textColor="#F4F4F5"
                     android:textSize="20sp"
                     android:textStyle="bold" />

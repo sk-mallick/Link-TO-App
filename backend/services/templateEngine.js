@@ -4,6 +4,7 @@ const os = require('os');
 const sharp = require('sharp');
 const { smartFetch } = require('../utils/smartFetcher');
 const { assertSafeExternalUrl } = require('../utils/urlValidator');
+const { renderSplashIcon } = require('./apkArtifacts');
 
 const TEMPLATE_DIR = path.join(__dirname, '../templates/android-webview');
 const BUILD_DIR = path.join(os.tmpdir(), 'lta-builds');
@@ -287,10 +288,21 @@ async function applyConfig(buildDir, config) {
     '<!-- DEEP_LINK_PLACEHOLDER -->': deepLinkXml,
   });
 
-  // 7. Icons
+  // 7. Icons & High-Res Splash Asset
   if (iconBuffer) {
     await applyIcons(buildDir, iconBuffer);
   }
+  try {
+    const splashPng = await renderSplashIcon(iconBuffer || null, {
+      appName: safeAppName,
+      themeColor: safeColor,
+      iconBgColor: /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test((config.iconBgColor || '').trim()) ? config.iconBgColor.trim() : null,
+      iconShape: config.iconShape || 'rounded',
+    });
+    if (splashPng) {
+      fs.writeFileSync(path.join(assetsDir, 'splash_icon.png'), splashPng);
+    }
+  } catch { }
 }
 
 function replaceInFile(filePath, replacements) {

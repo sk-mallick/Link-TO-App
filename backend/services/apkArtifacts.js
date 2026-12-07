@@ -30,16 +30,16 @@ async function renderLauncherIcons(iconBuffer, iconPaths, options = {}) {
   }
 
   const sizeMap = {
-    mdpi: 48,
-    hdpi: 72,
-    xhdpi: 96,
-    xxhdpi: 144,
-    xxxhdpi: 192,
+    mdpi: 64,
+    hdpi: 96,
+    xhdpi: 144,
+    xxhdpi: 256,
+    xxxhdpi: 384,
   };
 
   const results = {};
   for (const zipPath of iconPaths) {
-    let targetPx = 192;
+    let targetPx = 256;
     for (const [density, px] of Object.entries(sizeMap)) {
       if (zipPath.includes(`mipmap-${density}`)) {
         targetPx = px;
@@ -48,13 +48,14 @@ async function renderLauncherIcons(iconBuffer, iconPaths, options = {}) {
     }
 
     try {
-      const innerPx = iconBgColor ? Math.round(targetPx * 0.78) : targetPx;
+      const innerPx = iconBgColor ? Math.round(targetPx * 0.8) : targetPx;
       const fgPng = await sharp(source)
         .resize(innerPx, innerPx, {
           fit: 'contain',
+          kernel: sharp.kernel.lanczos3,
           background: { r: 0, g: 0, b: 0, alpha: 0 },
         })
-        .png()
+        .png({ compressionLevel: 6, quality: 100 })
         .toBuffer();
 
       const rx = iconShape === 'square'
@@ -97,6 +98,67 @@ async function renderLauncherIcons(iconBuffer, iconPaths, options = {}) {
   }
 
   return results;
+}
+
+/**
+ * Renders a crisp high-resolution splash screen PNG (512..768px) for assets/splash_icon.png.
+ * Avoids density downscaling blur when displayed at large 216dp splash dimensions.
+ */
+async function renderSplashIcon(iconBuffer, options = {}) {
+  const {
+    appName = 'A',
+    themeColor = '#34D399',
+    iconBgColor = null,
+    iconShape = 'rounded',
+  } = options;
+
+  let source = iconBuffer;
+  if (!source) {
+    const letter = (appName.trim()[0] || 'A').toUpperCase();
+    const bg = iconBgColor || themeColor || '#34D399';
+    const rx = iconShape === 'square' ? 64 : iconShape === 'adaptive' ? 256 : 112;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="${rx}" fill="${bg}"/>
+      <text x="256" y="295" font-family="Arial, sans-serif" font-size="256" font-weight="bold" fill="#FFFFFF" text-anchor="middle">${letter}</text>
+    </svg>`;
+    source = Buffer.from(svg);
+  }
+
+  try {
+    const meta = await sharp(source).metadata();
+    const srcSize = Math.max(meta.width || 0, meta.height || 0);
+    const targetPx = Math.max(512, Math.min(768, srcSize || 512));
+    const innerPx = iconBgColor ? Math.round(targetPx * 0.8) : targetPx;
+
+    let fg = sharp(source).resize(innerPx, innerPx, {
+      fit: 'contain',
+      kernel: sharp.kernel.lanczos3,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    });
+    if (srcSize > 0 && srcSize < 260) {
+      fg = fg.sharpen({ sigma: 0.7 });
+    }
+    const fgPng = await fg.png({ compressionLevel: 6, quality: 100 }).toBuffer();
+
+    if (!iconBgColor) {
+      return fgPng;
+    }
+
+    const rx = iconShape === 'square'
+      ? Math.round(targetPx * 0.12)
+      : iconShape === 'adaptive'
+        ? Math.round(targetPx * 0.5)
+        : Math.round(targetPx * 0.22);
+    const frameSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${targetPx}" height="${targetPx}">
+      <rect width="${targetPx}" height="${targetPx}" rx="${rx}" fill="${iconBgColor}"/>
+    </svg>`;
+    return await sharp(Buffer.from(frameSvg))
+      .composite([{ input: fgPng, gravity: 'center' }])
+      .png({ compressionLevel: 6, quality: 100 })
+      .toBuffer();
+  } catch {
+    return source;
+  }
 }
 
 /**
@@ -206,4 +268,4 @@ function findEocdOffset(bytes) {
   throw new Error('EOCD not found');
 }
 
-module.exports = { renderLauncherIcons, verifyApkArtifact };
+module.exports = { renderLauncherIcons, renderSplashIcon, verifyApkArtifact };

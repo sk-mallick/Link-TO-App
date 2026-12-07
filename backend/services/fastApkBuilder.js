@@ -4,7 +4,7 @@ const { ZipEntry, readZip, writeZip } = require('./apkZip');
 const { replaceXmlStrings, pruneManifestComponents, patchManifestVersionCode } = require('./axmlPatcher');
 const { getOrCreateDefaultSigningKey } = require('./apkSigningKey');
 const { signApkV2 } = require('./apkV2Signer');
-const { renderLauncherIcons, verifyApkArtifact } = require('./apkArtifacts');
+const { renderLauncherIcons, renderSplashIcon, verifyApkArtifact } = require('./apkArtifacts');
 
 const TEMPLATE_APK_PATH = path.join(__dirname, '../templates/prebuilt/base-template.apk');
 
@@ -133,6 +133,19 @@ async function buildInstantApk(config, options = {}) {
       const idx = entries.findIndex((e) => e.name === p);
       if (idx >= 0) entries[idx] = ZipEntry.stored(p, renderedIcons[p]);
     }
+  }
+
+  const splashPng = await renderSplashIcon(config.iconBuffer || null, {
+    appName: safeAppName,
+    themeColor: safeColor,
+    iconBgColor: isHex(config.iconBgColor) ? config.iconBgColor.trim() : null,
+    iconShape: config.iconShape || 'rounded',
+  });
+  if (splashPng) {
+    const splashEntry = ZipEntry.stored('assets/splash_icon.png', splashPng);
+    const spIdx = entries.findIndex((e) => e.name === 'assets/splash_icon.png');
+    if (spIdx < 0) entries.push(splashEntry);
+    else entries[spIdx] = splashEntry;
   }
 
   log(`[4/7] Writing WebView, navigation, splash & offline configuration...`);
