@@ -1,0 +1,22 @@
+{
+  "url": "https://example.com",
+  "appName": "LinkToApp",
+  "color": "#6C63FF",
+  "pullToRefresh": true,
+  "immersiveMode": false,
+  "fullscreen": false,
+  "orientation": "auto",
+  "darkMode": "off",
+  "externalLinks": false,
+  "progressBar": true,
+  "offlinePage": true,
+  "keepScreenOn": false,
+  "pinchZoom": true,
+  "loadingColor": false,
+  "desktopMode": false,
+  "userAgent": "",
+  "deepLinkHost": "",
+  "cloudflareCompat": true,
+  "webNotifications": true,
+  "enableWidget": true
+}

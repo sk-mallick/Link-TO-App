@@ -104,6 +104,21 @@ async function applyConfig(buildDir, config) {
     enablePullToRefresh = true,
     enableImmersiveMode = false,
     enableDeepLinking = true,
+    orientation = 'auto',
+    darkMode = 'off',
+    externalLinks = false,
+    progressBar = true,
+    offlinePage = true,
+    keepScreenOn = false,
+    pinchZoom = true,
+    loadingColor = false,
+    desktopMode = false,
+    userAgent = '',
+    versionName = '1.0.0',
+    cloudflareCompat = true,
+    webNotifications = true,
+    deepLinkHostOverride = null,
+    manifestLabelOverride = null,
   } = config;
 
   const safeAppName = (appName || 'My App').substring(0, 50);
@@ -115,6 +130,9 @@ async function applyConfig(buildDir, config) {
   try {
     hostDomain = new URL(safeUrl).hostname;
   } catch { }
+  if (deepLinkHostOverride) {
+    hostDomain = deepLinkHostOverride;
+  }
 
   // 1. strings.xml
   const stringsPath = path.join(buildDir, 'app/src/main/res/values/strings.xml');
@@ -128,24 +146,50 @@ async function applyConfig(buildDir, config) {
     'THEME_COLOR_PLACEHOLDER': safeColor,
   });
 
-  // 3. MainActivity.java
-  const javaPath = path.join(buildDir, 'app/src/main/java/com/webtoapp/myapp/MainActivity.java');
+  // 3. MainActivity.java fallback URL
+  const javaPath = path.join(buildDir, 'app/src/main/java/com/linktoapp/runtime/MainActivity.java');
   replaceInFile(javaPath, {
     'WEBSITE_URL_PLACEHOLDER': safeUrl,
-    'private static final boolean ENABLE_PULL_TO_REFRESH = true;': `private static final boolean ENABLE_PULL_TO_REFRESH = ${enablePullToRefresh};`,
-    'private static final boolean ENABLE_IMMERSIVE_MODE = false;': `private static final boolean ENABLE_IMMERSIVE_MODE = ${enableImmersiveMode};`,
   });
 
-  // 4. app/build.gradle
+  // 4. assets/config.json runtime contract (used by both Gradle and Instant Binary Engine)
+  const assetsDir = path.join(buildDir, 'app/src/main/assets');
+  fs.mkdirSync(assetsDir, { recursive: true });
+  const configJson = {
+    url: safeUrl,
+    appName: safeAppName,
+    color: safeColor,
+    pullToRefresh: !!enablePullToRefresh,
+    immersiveMode: !!enableImmersiveMode,
+    fullscreen: !!enableImmersiveMode,
+    orientation,
+    darkMode,
+    externalLinks: !!externalLinks,
+    progressBar: !!progressBar,
+    offlinePage: !!offlinePage,
+    keepScreenOn: !!keepScreenOn,
+    pinchZoom: !!pinchZoom,
+    loadingColor: !!loadingColor,
+    desktopMode: !!desktopMode,
+    userAgent: (userAgent || '').trim(),
+    deepLinkHost: enableDeepLinking ? hostDomain : '',
+    cloudflareCompat: !!cloudflareCompat,
+    webNotifications: !!webNotifications,
+    enableWidget: !!enableWidget,
+  };
+  fs.writeFileSync(path.join(assetsDir, 'config.json'), JSON.stringify(configJson, null, 2), 'utf8');
+
+  // 5. app/build.gradle
   const gradlePath = path.join(buildDir, 'app/build.gradle');
-  replaceInFile(gradlePath, {
-    'PACKAGE_NAME_PLACEHOLDER': safePkg,
-  });
+  const gradleRepl = { 'PACKAGE_NAME_PLACEHOLDER': safePkg };
+  if (versionName && versionName !== '1.0.0-lta') {
+    gradleRepl['versionName "1.0.0-lta"'] = `versionName "${versionName.replace(/"/g, '')}"`;
+  }
+  replaceInFile(gradlePath, gradleRepl);
 
-  // 5. AndroidManifest.xml (Dynamic Permissions, Widgets, Deep Links)
+  // 6. AndroidManifest.xml (Dynamic Permissions, Label, Widgets, Deep Links)
   const manifestPath = path.join(buildDir, 'app/src/main/AndroidManifest.xml');
 
-  // Build dynamic permissions XML (guaranteeing uniqueness)
   const uniquePerms = new Set(['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE']);
   if (Array.isArray(permissions) && permissions.length > 0) {
     for (const p of permissions) {
@@ -167,12 +211,11 @@ async function applyConfig(buildDir, config) {
     '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />'
   ];
 
-  // Build widget receiver XML
   let widgetXml = '';
   if (enableWidget) {
     widgetXml = `
         <receiver
-            android:name=".WebToAppWidget"
+            android:name="com.linktoapp.runtime.WebToAppWidget"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -183,7 +226,6 @@ async function applyConfig(buildDir, config) {
         </receiver>`;
   }
 
-  // Build deep link XML
   let deepLinkXml = '';
   if (enableDeepLinking && hostDomain) {
     deepLinkXml = `
@@ -196,13 +238,15 @@ async function applyConfig(buildDir, config) {
             </intent-filter>`;
   }
 
+  const labelReplacement = manifestLabelOverride !== null ? manifestLabelOverride : escapeXml(safeAppName);
   replaceInFile(manifestPath, {
+    'LINKTOAPP_TEMPLATE_LABEL': labelReplacement,
     '<!-- DYNAMIC_PERMISSIONS_PLACEHOLDER -->': permLines.join('\n'),
     '<!-- WIDGET_RECEIVER_PLACEHOLDER -->': widgetXml,
     '<!-- DEEP_LINK_PLACEHOLDER -->': deepLinkXml,
   });
 
-  // 6. Icons
+  // 7. Icons
   if (iconBuffer) {
     await applyIcons(buildDir, iconBuffer);
   }

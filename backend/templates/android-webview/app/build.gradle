@@ -3,20 +3,21 @@ plugins {
 }
 
 android {
-    namespace 'com.webtoapp.myapp'
+    namespace 'com.linktoapp.runtime'
     compileSdk 36
 
     defaultConfig {
         applicationId "PACKAGE_NAME_PLACEHOLDER"
-        minSdk 21
-        targetSdk 36
+        minSdk 24
+        targetSdk 34
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0-lta"
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
@@ -32,9 +33,8 @@ android {
 }
 
 dependencies {
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
     implementation 'androidx.appcompat:appcompat:1.6.1'
-    implementation 'com.google.android.material:material:1.11.0'
-    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
     implementation 'androidx.core:core:1.12.0'
 }

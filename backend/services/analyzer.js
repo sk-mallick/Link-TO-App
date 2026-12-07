@@ -67,25 +67,54 @@ async function analyzeWebsite(targetUrl) {
     if (pwa.manifestDetails.theme_color && meta.themeColor === '#6C63FF') {
       meta.themeColor = sanitizeColor(pwa.manifestDetails.theme_color);
     }
-  }
-
-  // 5. Pre-fetch icon into base64 so frontend preview and APK build always have high-res image
-  let iconBase64 = null;
-  const targetFavicon = meta.favicon;
-  if (targetFavicon && /^https?:\/\//i.test(targetFavicon)) {
-    try {
-      const iconRes = await smartFetch(targetFavicon, { timeout: 6000 });
-      if (iconRes.ok) {
-        const ct = iconRes.headers.get('content-type') || 'image/png';
-        const buf = await iconRes.buffer();
-        if (buf && buf.length > 50 && buf.length < 5 * 1024 * 1024) {
-          iconBase64 = `data:${ct.includes('image') ? ct : 'image/png'};base64,${buf.toString('base64')}`;
-          meta.iconBase64 = iconBase64;
-          meta.favicon = iconBase64; // Set reliable base64 directly
+    if (Array.isArray(pwa.manifestDetails.rawIcons)) {
+      for (const mIcon of pwa.manifestDetails.rawIcons) {
+        if (mIcon && mIcon.src) {
+          const resolved = resolveUrl(mIcon.src, baseOrigin);
+          if (resolved && !meta.allIcons.some((i) => i.url === resolved)) {
+            meta.allIcons.push({
+              url: resolved,
+              sizes: mIcon.sizes || '512x512',
+              rel: 'manifest-icon',
+              score: calculateIconScore(mIcon.sizes || '512x512', 'apple-touch-icon', resolved),
+            });
+          }
         }
       }
-    } catch (e) {
-      // Keep original favicon URL if prefetch times out
+      meta.allIcons.sort((a, b) => b.score - a.score);
+      if (meta.allIcons.length > 0 && meta.allIcons[0].url) {
+        meta.favicon = meta.allIcons[0].url;
+      }
+    }
+  }
+
+  // 5. Pre-fetch highest-ranked reachable icon into base64 so preview and APK build work reliably
+  const iconCandidates = [];
+  if (meta.favicon) iconCandidates.push(meta.favicon);
+  for (const ic of meta.allIcons || []) {
+    if (ic.url && !iconCandidates.includes(ic.url)) iconCandidates.push(ic.url);
+  }
+  const fallbackIco = resolveUrl('/favicon.ico', baseOrigin);
+  if (fallbackIco && !iconCandidates.includes(fallbackIco)) iconCandidates.push(fallbackIco);
+
+  for (const candidate of iconCandidates) {
+    if (!/^https?:\/\//i.test(candidate)) continue;
+    try {
+      const iconRes = await smartFetch(candidate, { timeout: 5000 });
+      if (iconRes.ok) {
+        const ct = (iconRes.headers.get('content-type') || '').toLowerCase();
+        const buf = await iconRes.buffer();
+        const isImgContent = ct.includes('image') || ct.includes('svg') || candidate.endsWith('.png') || candidate.endsWith('.jpg') || candidate.endsWith('.ico');
+        if (isImgContent && buf && buf.length > 50 && buf.length < 5 * 1024 * 1024) {
+          const mime = ct.includes('image') ? ct.split(';')[0].trim() : 'image/png';
+          const iconBase64 = `data:${mime};base64,${buf.toString('base64')}`;
+          meta.iconBase64 = iconBase64;
+          meta.favicon = iconBase64;
+          break;
+        }
+      }
+    } catch {
+      // Try next icon candidate
     }
   }
 
@@ -137,15 +166,20 @@ function extractMetadata($, html, cleanUrl, baseOrigin) {
     '';
   const description = rawDescription.trim().replace(/\s+/g, ' ').substring(0, 240);
 
-  // Theme color detection
-  let themeColor =
+  // Theme color detection (meta tags + StatusBar-style CSS fallback)
+  let rawColor =
     $('meta[name="theme-color"]').attr('content') ||
     $('meta[name="msapplication-TileColor"]').attr('content') ||
     $('meta[name="msapplication-navbutton-color"]').attr('content') ||
-    '#6C63FF';
+    '';
 
-  // Sanitize hex / rgb / named colors
-  themeColor = sanitizeColor(themeColor);
+  if (!rawColor) {
+    const cssVarMatch = html.match(/--(?:primary|brand|theme-color|accent)(?:-color)?\s*:\s*(#[0-9a-f]{3,6}|rgb\([^)]+\))/i);
+    if (cssVarMatch) rawColor = cssVarMatch[1];
+  }
+
+  // Sanitize hex / rgb into 7-char #rrggbb
+  const themeColor = sanitizeColor(rawColor || '#6C63FF');
 
   // Icon extraction with prioritization (Apple Touch Icon / 192x192 / 512x512 > Favicon)
   const icons = [];
@@ -212,7 +246,16 @@ function resolveUrl(href, baseOrigin) {
 function sanitizeColor(val) {
   if (!val) return '#6C63FF';
   val = val.trim();
-  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(val)) return val;
+  const hex3 = val.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i);
+  if (hex3) {
+    return `#${hex3[1]}${hex3[1]}${hex3[2]}${hex3[2]}${hex3[3]}${hex3[3]}`.toLowerCase();
+  }
+  if (/^#[0-9a-f]{6}$/i.test(val)) return val.toLowerCase();
+  const rgb = val.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgb) {
+    const h = (n) => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0');
+    return `#${h(rgb[1])}${h(rgb[2])}${h(rgb[3])}`;
+  }
   return '#6C63FF';
 }
 
@@ -402,6 +445,7 @@ async function auditPWA($, html, baseOrigin) {
       theme_color: manifestData.theme_color,
       background_color: manifestData.background_color,
       hasIcons: Array.isArray(manifestData.icons) && manifestData.icons.length > 0,
+      rawIcons: Array.isArray(manifestData.icons) ? manifestData.icons : [],
     } : null,
     offlineSupport: hasServiceWorker
       ? 'Supported via website Service Worker caching'

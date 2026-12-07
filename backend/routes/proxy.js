@@ -2,7 +2,6 @@ const express = require('express');
 const router = express.Router();
 const { smartFetch } = require('../utils/smartFetcher');
 
-// Strip frame-busting, CSP, and conflicting transport headers
 const HEADERS_TO_OMIT = [
   'x-frame-options',
   'content-security-policy',
@@ -17,10 +16,10 @@ const HEADERS_TO_OMIT = [
 ];
 
 /**
- * Subresource proxy for scripts, stylesheets, fonts, and images
- * GET /api/proxy/p/:host/*
+ * Subresource proxy for scripts, stylesheets, fonts, images, and API calls
+ * ALL /api/proxy/p/:host/*
  */
-router.get('/p/:host/*', async (req, res) => {
+router.all('/p/:host/*', async (req, res) => {
   const host = req.params.host;
   const pathPart = req.params[0] || '';
   const queryString = req.url.includes('?') ? req.url.substring(req.url.indexOf('?')) : '';
@@ -31,6 +30,7 @@ router.get('/p/:host/*', async (req, res) => {
     const timeout = setTimeout(() => controller.abort(), 12000);
 
     const response = await smartFetch(assetUrl, {
+      method: req.method,
       signal: controller.signal,
       headers: {
         'Accept': req.headers['accept'] || '*/*',
@@ -48,10 +48,9 @@ router.get('/p/:host/*', async (req, res) => {
     }
     res.setHeader('Access-Control-Allow-Origin', '*');
 
-    // If CSS, rewrite root-relative url('/...') to url('/api/proxy/p/:host/...')
     if (contentType.includes('text/css')) {
       let cssText = await response.text();
-      cssText = cssText.replace(/url\(\s*['"]?\/([^'")]+)['"]?\s*\)/gi, `url('/api/proxy/p/${host}/$1')`);
+      cssText = cssText.replace(/url\(\s*['"]?\/(?!\/|api\/proxy\/)([^'")]+)['"]?\s*\)/gi, `url('/api/proxy/p/${host}/$1')`);
       return res.status(response.status).send(cssText);
     }
 
@@ -72,7 +71,7 @@ router.get('/p/:host/*', async (req, res) => {
 });
 
 /**
- * Main webpage proxy for preview frame
+ * Main webpage proxy for mobile preview iframe
  * GET /api/proxy?url=https://example.com
  */
 router.get('/', async (req, res) => {
@@ -84,7 +83,6 @@ router.get('/', async (req, res) => {
     targetUrl = 'https://' + targetUrl;
   }
 
-  // Security: only allow http and https protocols
   let parsed;
   try {
     parsed = new URL(targetUrl);
@@ -96,6 +94,7 @@ router.get('/', async (req, res) => {
   }
 
   const host = parsed.hostname;
+  const targetRoute = (parsed.pathname || '/') + (parsed.search || '') + (parsed.hash || '');
 
   try {
     const controller = new AbortController();
@@ -121,27 +120,69 @@ router.get('/', async (req, res) => {
 
     if (contentType.includes('text/html') || contentType.includes('application/xhtml+xml')) {
       let html = await response.text();
-
-      // Proxy base pointing to subresource router
       const proxyBase = `/api/proxy/p/${host}/`;
 
-      // Replace or insert <base href="...">
+      // 1. Rewrite relative and root-relative URLs in HTML attributes directly to proxyBase
+      // Matches href/src/action starting with "./", "/", or plain filename (excluding http:, https:, //, data:, mailto:, tel:, #, /api/proxy)
+      html = html.replace(
+        /(<(?!base\b)[^>]*\s(?:href|src|poster)=["'])(?!https?:|\/\/|data:|blob:|javascript:|mailto:|tel:|#|\/api\/proxy\/)(?:\.\/|\/)?([^"']*["'])/gi,
+        `$1${proxyBase}$2`
+      );
+
+      // 2. Keep <base href="/"> so client-side routers (React/Vue/Next) see root basename '/',
+      //    while static attributes use /api/proxy/p/:host/ and ESM chunks use import.meta.url.
       if (/<base[^>]*>/i.test(html)) {
-        html = html.replace(/<base[^>]*>/i, `<base href="${proxyBase}">`);
+        html = html.replace(/<base[^>]*>/i, `<base href="/">`);
       } else if (/<head[^>]*>/i.test(html)) {
-        html = html.replace(/<head[^>]*>/i, (match) => `${match}<base href="${proxyBase}">`);
+        html = html.replace(/<head[^>]*>/i, (match) => `${match}\n<base href="/">`);
       } else {
-        html = `<base href="${proxyBase}">` + html;
+        html = `<base href="/">` + html;
       }
 
-      // Rewrite root-relative URLs in attributes
-      html = html.replace(/(href|src)=["']\/([^"']+)["']/gi, `$1="${proxyBase}$2"`);
-
-      // Inject sandbox helper: frame breakout protection + in-memory cookie storage
+      // 3. Inject SPA router + cookie + fetch/XHR sandbox bridge BEFORE scripts execute
       const sandboxHelper = `
 <script>
   try { window.top = window.self; window.parent = window.self; } catch(e) {}
+  try {
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', ${JSON.stringify(targetRoute)});
+    }
+  } catch(e) {}
   (function() {
+    var proxyPrefix = ${JSON.stringify(proxyBase)};
+    var targetOrigin = ${JSON.stringify(parsed.origin)};
+    function rewriteUrl(u) {
+      if (typeof u !== 'string') return u;
+      if (!u || u.indexOf(proxyPrefix) === 0 || u.indexOf('/api/proxy') === 0 || u.indexOf('data:') === 0 || u.indexOf('blob:') === 0) return u;
+      if (u.indexOf(targetOrigin + '/') === 0) return proxyPrefix + u.slice(targetOrigin.length + 1);
+      if (u === targetOrigin) return proxyPrefix;
+      if (u.charAt(0) === '/' && u.charAt(1) !== '/') return proxyPrefix + u.slice(1);
+      if (u.indexOf('./') === 0) return proxyPrefix + u.slice(2);
+      if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(u) && u.charAt(0) !== '#') return proxyPrefix + u;
+      return u;
+    }
+    if (window.fetch) {
+      var origFetch = window.fetch.bind(window);
+      window.fetch = function(input, init) {
+        if (typeof input === 'string') return origFetch(rewriteUrl(input), init);
+        return origFetch(input, init);
+      };
+    }
+    if (window.XMLHttpRequest) {
+      var origOpen = XMLHttpRequest.prototype.open;
+      XMLHttpRequest.prototype.open = function(method, url) {
+        var args = Array.prototype.slice.call(arguments);
+        args[1] = rewriteUrl(url);
+        return origOpen.apply(this, args);
+      };
+    }
+    try {
+      if (navigator.serviceWorker) {
+        navigator.serviceWorker.register = function() {
+          return Promise.resolve({ update: function() { return Promise.resolve(); }, unregister: function() { return Promise.resolve(true); } });
+        };
+      }
+    } catch(e) {}
     var store = { '__test': '1', 'testcookie': '1' };
     try {
       Object.defineProperty(document, 'cookie', {
@@ -158,9 +199,11 @@ router.get('/', async (req, res) => {
       });
     } catch(e) {}
   })();
-</script>
-`;
-      if (/<head[^>]*>/i.test(html)) {
+</script>`;
+
+      if (/<base[^>]*>/i.test(html)) {
+        html = html.replace(/(<base[^>]*>)/i, `$1${sandboxHelper}`);
+      } else if (/<head[^>]*>/i.test(html)) {
         html = html.replace(/<head[^>]*>/i, (match) => `${match}${sandboxHelper}`);
       } else {
         html = sandboxHelper + html;
