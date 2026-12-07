@@ -1,8 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const { ZipEntry, readZip, writeZip } = require('./apkZip');
-const { replaceXmlStrings, pruneManifestComponents } = require('./axmlPatcher');
-const { getOrCreateDefaultSigningKey, SigningKey } = require('./apkSigningKey');
+const { replaceXmlStrings, pruneManifestComponents, patchManifestVersionCode } = require('./axmlPatcher');
+const { getOrCreateDefaultSigningKey } = require('./apkSigningKey');
 const { signApkV2 } = require('./apkV2Signer');
 const { renderLauncherIcons, verifyApkArtifact } = require('./apkArtifacts');
 
@@ -56,7 +56,7 @@ function sanitizePackageId(pkg, fallbackAppName) {
  * shiaho777/web-to-app permission pruning and artifact verification.
  */
 async function buildInstantApk(config, options = {}) {
-  const { onLog = null, signingKeyJson = null } = options;
+  const { onLog = null } = options;
   const log = (msg) => {
     if (typeof onLog === 'function') onLog(msg);
   };
@@ -65,22 +65,21 @@ async function buildInstantApk(config, options = {}) {
   const safeAppName = ((config.appName || 'My App').trim() || 'My App').substring(0, 50);
   const safePkg = sanitizePackageId(config.packageName, safeAppName);
   const safeUrl = (config.url || 'https://example.com').trim();
-  const safeColor = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test((config.themeColor || '').trim())
-    ? config.themeColor.trim()
-    : '#6C63FF';
+  const isHex = (v) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test((v || '').trim());
+  const safeColor = isHex(config.themeColor) ? config.themeColor.trim() : '#34D399';
   const versionName = ((config.versionName || '1.0.0').trim() || '1.0.0').substring(0, 24);
+  const versionCode = Math.max(1, Math.min(2100000000, parseInt(config.versionCode, 10) || 1));
 
   let hostDomain = 'example.com';
   try {
     hostDomain = new URL(safeUrl).hostname;
   } catch { }
 
-  log(`[InstantBuilder] Loading prebuilt Android shell template...`);
+  log(`[1/7] Validating APK configuration (${safePkg} v${versionName})...`);
   const templateBytes = getBaseTemplateBuffer();
   const entries = readZip(templateBytes).filter((e) => !OLD_SIGNATURE_RE.test(e.name));
 
-  // 1. Patch AndroidManifest.xml (string pool replacement + selective permission pruning)
-  log(`[InstantBuilder] Patching binary AndroidManifest.xml (${safePkg}, "${safeAppName}")...`);
+  log(`[2/7] Preparing prebuilt Android shell (${entries.length} base entries)...`);
   const manifestIdx = entries.findIndex((e) => e.name === 'AndroidManifest.xml');
   if (manifestIdx < 0) throw new Error('Template APK is missing AndroidManifest.xml');
 
@@ -100,8 +99,8 @@ async function buildInstantApk(config, options = {}) {
   }
 
   manifestData = replaceXmlStrings(manifestData, replacements);
+  manifestData = patchManifestVersionCode(manifestData, versionCode);
 
-  // Prune unselected optional permissions
   const allowedPerms = new Set(['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE']);
   if (Array.isArray(config.permissions)) {
     for (const p of config.permissions) {
@@ -120,24 +119,58 @@ async function buildInstantApk(config, options = {}) {
     ? ZipEntry.stored('AndroidManifest.xml', manifestData)
     : ZipEntry.deflated('AndroidManifest.xml', manifestData);
 
-  // 2. Inject assets/config.json runtime configuration
-  log(`[InstantBuilder] Writing runtime config (WebView bridges, darkMode=${config.darkMode || 'off'})...`);
+  // 3. Processing app assets & WebView configuration
+  log(`[3/7] Processing launcher icons & appearance assets...`);
+  const iconPaths = entries.map((e) => e.name).filter((n) => ICON_PATH_RE.test(n));
+  if (iconPaths.length > 0) {
+    const renderedIcons = await renderLauncherIcons(config.iconBuffer || null, iconPaths, {
+      appName: safeAppName,
+      themeColor: safeColor,
+      iconBgColor: isHex(config.iconBgColor) ? config.iconBgColor.trim() : null,
+      iconShape: config.iconShape || 'rounded',
+    });
+    for (const p of iconPaths) {
+      const idx = entries.findIndex((e) => e.name === p);
+      if (idx >= 0) entries[idx] = ZipEntry.stored(p, renderedIcons[p]);
+    }
+  }
+
+  log(`[4/7] Writing WebView, navigation, splash & offline configuration...`);
   const runtimeConfig = {
     url: safeUrl,
     appName: safeAppName,
     color: safeColor,
+    statusBarColor: isHex(config.statusBarColor) ? config.statusBarColor.trim() : '',
+    navigationBarColor: isHex(config.navigationBarColor) ? config.navigationBarColor.trim() : '#0C0D10',
+    showToolbar: !!config.showToolbar,
+    showStatusBar: config.showStatusBar !== false,
+    showNavigationBar: config.showNavigationBar !== false,
+    splashEnabled: config.splashEnabled !== false,
+    splashColor: isHex(config.splashColor) ? config.splashColor.trim() : '#0C0D10',
+    splashDuration: Math.max(0, Math.min(3000, parseInt(config.splashDuration, 10) || 450)),
     pullToRefresh: config.enablePullToRefresh !== false,
     immersiveMode: !!config.enableImmersiveMode,
     fullscreen: !!config.enableImmersiveMode,
     orientation: config.orientation || 'auto',
     darkMode: config.darkMode || 'off',
+    backBehavior: config.backBehavior || 'history_exit',
     externalLinks: !!config.externalLinks,
+    allowedDomains: (config.allowedDomains || '').trim(),
     progressBar: config.progressBar !== false,
     offlinePage: config.offlinePage !== false,
+    offlineHeading: (config.offlineHeading || '').trim(),
+    offlineDescription: (config.offlineDescription || '').trim(),
+    offlineRetryText: (config.offlineRetryText || '').trim(),
     keepScreenOn: !!config.keepScreenOn,
     pinchZoom: config.pinchZoom !== false,
     loadingColor: !!config.loadingColor,
     desktopMode: !!config.desktopMode,
+    javascriptEnabled: config.javascriptEnabled !== false,
+    domStorageEnabled: config.domStorageEnabled !== false,
+    cookiesEnabled: config.cookiesEnabled !== false,
+    fileUploadEnabled: config.fileUploadEnabled !== false,
+    fileDownloadEnabled: config.fileDownloadEnabled !== false,
+    cacheMode: config.cacheMode || 'default',
     userAgent: (config.userAgent || '').trim(),
     deepLinkHost: config.enableDeepLinking !== false ? hostDomain : '',
     cloudflareCompat: config.cloudflareCompat !== false,
@@ -153,38 +186,19 @@ async function buildInstantApk(config, options = {}) {
   if (cfgIdx < 0) entries.push(configEntry);
   else entries[cfgIdx] = configEntry;
 
-  // 3. Render & pack multi-density launcher icons (4-byte aligned STORED entries)
-  const iconPaths = entries.map((e) => e.name).filter((n) => ICON_PATH_RE.test(n));
-  if (iconPaths.length > 0) {
-    log(`[InstantBuilder] Encoding ${iconPaths.length} launcher icons (mdpi–xxxhdpi)...`);
-    const renderedIcons = await renderLauncherIcons(config.iconBuffer || null, iconPaths, {
-      appName: safeAppName,
-      themeColor: safeColor,
-    });
-    for (const p of iconPaths) {
-      const idx = entries.findIndex((e) => e.name === p);
-      if (idx >= 0) {
-        entries[idx] = ZipEntry.stored(p, renderedIcons[p]);
-      }
-    }
-  }
-
-  // Ensure resources.arsc remains STORED (method 0) so writeZip aligns it to 4 bytes
   const arscIdx = entries.findIndex((e) => e.name === 'resources.arsc');
   if (arscIdx >= 0 && entries[arscIdx].method !== 0) {
     entries[arscIdx] = ZipEntry.stored('resources.arsc', entries[arscIdx].getData());
   }
 
-  // 4. Write aligned unsigned APK
-  log(`[InstantBuilder] Packing 4-byte aligned APK archive...`);
+  log(`[5/7] Compiling & packing 4-byte aligned APK archive...`);
   const unsignedApk = writeZip(entries, 4);
 
-  // 5. Sign APK with APK Signature Scheme v2
-  const key = signingKeyJson ? SigningKey.fromJSON(signingKeyJson) : getOrCreateDefaultSigningKey();
-  log(`[InstantBuilder] Signing with APK Signature Scheme v2 (SHA-256: ${key.certificateSha256.substring(0, 23)}...)...`);
+  const key = getOrCreateDefaultSigningKey();
+  log(`[6/7] Signing APK with server-managed v2 RSA-2048 key...`);
   const signedApk = signApkV2(unsignedApk, key);
 
-  // 6. Verify structural & signature integrity
+  log(`[7/7] Verifying ZIP alignment, manifest integrity & signature block...`);
   const verification = verifyApkArtifact(signedApk, {
     packageName: safePkg,
     appName: safeAppName,
@@ -194,14 +208,15 @@ async function buildInstantApk(config, options = {}) {
   }
 
   const elapsedMs = Date.now() - t0;
-  log(`[InstantBuilder] Build verified & signed in ${elapsedMs}ms (${verification.entryCount} entries).`);
+  log(`Build finalized in ${elapsedMs}ms (${verification.entryCount} entries).`);
 
   return {
     apkBuffer: signedApk,
     packageName: safePkg,
     appName: safeAppName,
+    versionName,
+    versionCode,
     certSha256: key.certificateSha256,
-    signingKeyJson: key.toJSON(),
     elapsedMs,
     verification,
   };

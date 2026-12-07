@@ -2,505 +2,1257 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>LinkToApp — Website to Android APK</title>
-  <meta name="description" content="Convert any website URL into a native Android APK with automatic branding extraction, permissions, and APK v2 signing." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkToApp — Website to Android APK Builder</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
+  <a href="#mainWorkspace" class="skip-link">Skip to workspace</a>
 
-  <!-- ─── TOP NAVIGATION BAR ──────────────────────────────────── -->
-  <header class="app-header">
-    <div class="header-inner">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" width="18" height="18">
-            <rect x="5" y="7" width="14" height="11" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
-            <path d="M9 11.5h.01M15 11.5h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M8.5 4.5L10 7M15.5 4.5L14 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-          </svg>
-        </div>
-        <span class="brand-name">LinkToApp</span>
+  <!-- Compact Developer Header -->
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a href="#builder" class="brand-link" id="brandHomeLink" aria-label="LinkToApp Home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="3" width="12" height="18" rx="2.5"></rect>
+              <path d="M10 17h4"></path>
+              <path d="M9 9l3-3 3 3"></path>
+              <path d="M12 6v7"></path>
+            </svg>
+          </span>
+          <span class="brand-name">LinkToApp</span>
+        </a>
       </div>
 
-      <div class="header-center">
-        <div class="engine-pill" id="engineStatusBadge">
-          <span class="status-dot"></span>
-          <span id="engineStatusText">Binary Engine Ready</span>
-        </div>
-      </div>
-
-      <div class="header-actions">
-        <button type="button" class="header-btn" onclick="openKeyModal()" title="Manage App Signing Key">
-          <svg viewBox="0 0 24 24" fill="none" width="15" height="15">
-            <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span class="hide-xs">Signing Key</span>
+      <nav class="topbar-nav" aria-label="Primary sections" role="tablist">
+        <button type="button" class="nav-tab is-active" role="tab" aria-selected="true" data-view="builder">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+          <span>Builder</span>
         </button>
-
-        <button type="button" class="header-btn" onclick="openHistoryModal()" title="My Apps & Build History">
-          <svg viewBox="0 0 24 24" fill="none" width="15" height="15">
-            <rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/>
-            <rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/>
-            <rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/>
-            <rect x="14" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/>
-          </svg>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" data-view="apps">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>
           <span>My Apps</span>
-          <span class="count-badge" id="historyCounter">0</span>
+          <span class="nav-count" id="navAppsCount">0</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" data-view="history">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>
+          <span>Build History</span>
+          <span class="nav-count" id="navHistoryCount">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="status-pill" id="engineStatusPill" title="Build Engine Availability">
+          <span class="status-dot is-checking" id="engineStatusDot" aria-hidden="true"></span>
+          <span id="engineStatusText">Checking engine...</span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="openDocsBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+          <span class="hide-sm">Docs</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="openSettingsShortcutBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span class="hide-sm">Settings</span>
+          <span class="unsaved-dot hidden" id="headerUnsavedDot" title="Unsaved settings changes"></span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- ─── WORKSPACE VIEWPORT ──────────────────────────────────── -->
-  <main class="studio-viewport">
-    <div class="studio-grid">
+  <main id="mainWorkspace" class="main-shell">
+    <!-- ==================== VIEW 1: BUILDER ==================== -->
+    <section id="view-builder" class="view-section is-active">
+      <!-- Mobile Builder / Preview Switcher -->
+      <div class="mobile-mode-bar" role="tablist" aria-label="Workspace View Mode">
+        <button type="button" class="mobile-mode-btn is-active" data-mobile-pane="config">Configure App</button>
+        <button type="button" class="mobile-mode-btn" data-mobile-pane="preview">Android Preview</button>
+      </div>
 
-      <!-- LEFT COLUMN: CONFIGURATION -->
-      <section class="studio-panel-left">
-
-        <!-- BLOCK 1: WEBSITE SOURCE -->
-        <div class="panel-card">
-          <div class="section-header">
-            <h1 class="main-title">Website to Android APK</h1>
-            <p class="main-desc">Paste a URL to extract icon, brand color, and permissions automatically.</p>
-          </div>
-
-          <div class="url-input-box">
-            <span class="url-prefix">https://</span>
-            <input
-              type="text"
-              id="urlInput"
-              class="url-input-field"
-              placeholder="example.com"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <div class="scrape-status" id="scrapeStatusIndicator">
-              <div class="pulse-spinner hidden" id="scrapeSpinner"></div>
-              <span class="scrape-text" id="scrapeStatusText">Ready</span>
+      <div class="builder-grid">
+        <!-- LEFT 60%: CONFIGURATION -->
+        <div class="workspace-config" id="workspaceConfigPane">
+          <div class="workspace-head">
+            <div>
+              <h1 class="page-title">Website to Android APK</h1>
+              <p class="page-subtitle">Configure web metadata, launcher identity, WebView policies, and generate a signed APK.</p>
             </div>
-            <button type="button" class="clear-btn hidden" id="clearBtn" onclick="clearInput()" title="Clear URL" aria-label="Clear URL">✕</button>
-          </div>
-
-          <div class="sample-chips">
-            <span class="chips-label">Try:</span>
-            <button type="button" class="chip" onclick="loadSample('https://news.ycombinator.com')">Hacker News</button>
-            <button type="button" class="chip" onclick="loadSample('https://en.m.wikipedia.org')">Wikipedia</button>
-            <button type="button" class="chip" onclick="loadSample('https://excalidraw.com')">Excalidraw</button>
-            <button type="button" class="chip" onclick="loadSample('https://github.com')">GitHub</button>
-          </div>
-
-          <div class="alert-error-bar hidden" id="urlErrorBar"></div>
-        </div>
-
-        <!-- BLOCK 2: APP IDENTITY & CONFIG -->
-        <div class="panel-card app-card" id="appDetailsCard">
-          <div class="app-identity-row">
-            <!-- Launcher Icon -->
-            <button type="button" class="app-icon-container" onclick="triggerIconUpload()" title="Change launcher icon">
-              <img id="appIconPreview" class="app-icon-img hidden" src="" alt="App Icon" />
-              <div class="app-icon-fallback" id="appIconFallback">
-                <svg viewBox="0 0 24 24" fill="none" width="22" height="22">
-                  <rect x="4" y="4" width="16" height="16" rx="4" stroke="currentColor" stroke-width="1.6"/>
-                  <path d="M9 12h6M12 9v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-                </svg>
-              </div>
-              <span class="icon-hover-overlay" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" width="16" height="16"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-              </span>
-              <input type="file" id="iconFileInput" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" onchange="handleCustomIcon(event)" />
-            </button>
-
-            <!-- App Name + Package ID -->
-            <div class="app-fields-col">
-              <div class="inline-field">
-                <input
-                  type="text"
-                  id="appNameInput"
-                  class="app-name-input"
-                  value=""
-                  maxlength="40"
-                  placeholder="App Name"
-                  aria-label="App Name"
-                  oninput="onAppNameInput(this.value)"
-                />
-                <span class="field-tag">Name</span>
-              </div>
-              <div class="inline-field">
-                <input
-                  type="text"
-                  id="appPkgInput"
-                  class="app-pkg-input"
-                  value="com.webtoapp.myapp"
-                  maxlength="60"
-                  spellcheck="false"
-                  aria-label="Android Package ID"
-                  oninput="onPackageInput(this.value)"
-                />
-                <span class="field-tag">Package</span>
-              </div>
-              <div class="app-url-text" id="appUrlDisplay">Paste a website link above to begin</div>
+            <div class="workspace-head-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="importConfigBtn" title="Import JSON project config">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                <span>Import</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="exportConfigBtn" title="Export JSON project config">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <span>Export</span>
+              </button>
+              <input type="file" id="importConfigFileInput" accept=".json,application/json" hidden />
             </div>
-
-            <!-- Brand Color Picker -->
-            <label class="theme-picker-pill" for="themeColorPicker" title="Customize theme color">
-              <span class="theme-swatch-box" id="themeSwatchBox"></span>
-              <input type="color" id="themeColorPicker" class="theme-color-input" value="#6C63FF" onchange="onThemeColorChange(this.value)" oninput="onThemeColorChange(this.value)" />
-              <span class="theme-color-code" id="themeColorCode">#6C63FF</span>
-            </label>
           </div>
 
-          <!-- Compact Capability Strip (populates when site analyzed) -->
-          <div class="capabilities-bar hidden" id="capabilitiesBar">
-            <span class="cap-pill pill-score" id="pillScore">Grade A • 90</span>
-            <span class="cap-pill pill-neutral" id="pillPwa">HTTP Cache</span>
-            <span class="cap-pill pill-neutral" id="pillSsl">HTTPS</span>
-            <span class="cap-pill pill-neutral" id="pillWidget">Widget Ready</span>
-          </div>
-
-          <!-- Secondary Controls -->
-          <div class="card-actions-bar">
-            <button type="button" class="action-pill" onclick="triggerIconUpload()">
-              <svg viewBox="0 0 24 24" fill="none" width="14" height="14"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-              Upload Icon
+          <!-- Compact 4-Step Switcher -->
+          <div class="step-bar" role="tablist" aria-label="Builder Steps">
+            <button type="button" class="step-pill is-active" role="tab" aria-selected="true" data-step="1">
+              <span class="step-num">1</span>
+              <span class="step-label">Website</span>
             </button>
-            <button type="button" class="action-pill" onclick="openSettingsModal()">
-              <svg viewBox="0 0 24 24" fill="none" width="14" height="14"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor" stroke-width="1.8"/></svg>
-              App Settings
+            <button type="button" class="step-pill" role="tab" aria-selected="false" data-step="2">
+              <span class="step-num">2</span>
+              <span class="step-label">Appearance</span>
             </button>
-            <button type="button" class="action-pill" id="btnCompatReport" onclick="openCompatModal()">
-              <svg viewBox="0 0 24 24" fill="none" width="14" height="14"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-              Compatibility
+            <button type="button" class="step-pill" role="tab" aria-selected="false" data-step="3">
+              <span class="step-num">3</span>
+              <span class="step-label">Settings</span>
+              <span class="unsaved-dot hidden" id="stepSettingsUnsavedDot"></span>
             </button>
-          </div>
-        </div>
-
-        <!-- PRIMARY CTA -->
-        <button type="button" class="btn-generate-main" id="btnGenerateApk" onclick="startApkGeneration()">
-          <svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span>Generate Android APK</span>
-        </button>
-
-      </section>
-
-      <!-- RIGHT COLUMN: HARDWARE PREVIEW -->
-      <section class="studio-panel-right">
-        <div class="phone-sandbox-container">
-
-          <div class="sandbox-toolbar">
-            <div class="sandbox-label">
-              <span class="sandbox-dot" id="sandboxDot"></span>
-              <span id="sandboxHostLabel">Android Preview</span>
-            </div>
-            <button type="button" class="sandbox-refresh-btn" onclick="reloadPhoneIframe()" title="Reload preview" aria-label="Reload preview">
-              <svg viewBox="0 0 24 24" fill="none" width="13" height="13"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <button type="button" class="step-pill" role="tab" aria-selected="false" data-step="4">
+              <span class="step-num">4</span>
+              <span class="step-label">Build</span>
             </button>
           </div>
 
-          <div class="phone-bezel">
-            <div class="phone-status-bar" id="phoneStatusBar">
-              <span class="phone-clock" id="phoneClock">9:41</span>
-              <div class="phone-camera-dot" aria-hidden="true"></div>
-              <div class="phone-indicators" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M2 20h20V4L2 20z"/></svg>
-                <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21 10.5v3"/></svg>
-              </div>
-            </div>
-
-            <div class="phone-screen-area" id="phoneScreenArea">
-              <div class="phone-empty" id="phoneEmptyState">
-                <div class="empty-icon-circle">
-                  <svg viewBox="0 0 24 24" fill="none" width="22" height="22">
-                    <rect x="6" y="2" width="12" height="20" rx="2.5" stroke="currentColor" stroke-width="1.6"/>
-                    <path d="M12 18h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                  </svg>
+          <!-- ===== STEP 1: WEBSITE ===== -->
+          <div class="step-panel is-active" id="step-1" role="tabpanel">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Website Source</h2>
+                  <p class="card-desc">Enter a public HTTPS or HTTP website URL to inspect metadata and render the live preview.</p>
                 </div>
-                <div class="empty-title">Live WebView Preview</div>
-                <div class="empty-desc">Your website renders here cleanly inside the Android container.</div>
+                <span class="conn-badge" id="urlConnBadge">Waiting for URL</span>
               </div>
 
-              <iframe
-                id="phoneIframe"
-                class="phone-iframe hidden"
-                src=""
-                title="Website Mobile Preview"
-                sandbox="allow-scripts allow-forms allow-popups allow-presentation allow-same-origin"
-              ></iframe>
+              <div class="field-group">
+                <label class="field-label" for="urlInput">Target Website URL</label>
+                <div class="url-bar">
+                  <div class="url-input-wrap">
+                    <svg class="url-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+                    <input
+                      type="text"
+                      id="urlInput"
+                      class="input url-input mono"
+                      placeholder="https://example.com"
+                      autocomplete="url"
+                      spellcheck="false"
+                      aria-describedby="urlValidationMsg"
+                    />
+                    <button type="button" class="icon-btn" id="pasteUrlBtn" title="Paste URL from clipboard" aria-label="Paste from clipboard">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    </button>
+                    <button type="button" class="icon-btn hidden" id="clearUrlBtn" title="Clear URL" aria-label="Clear URL">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                  </div>
+                  <button type="button" class="btn btn-primary" id="analyzeBtn">
+                    <span class="btn-label">Analyze</span>
+                  </button>
+                </div>
+                <p class="field-error hidden" id="urlValidationMsg" role="alert"></p>
+              </div>
 
-              <div class="phone-blocked hidden" id="phoneBlocked">
-                <span class="blocked-title">Preview Restricted</span>
-                <span class="blocked-note">This site blocks browser iframes, but will load normally inside the Android APK.</span>
+              <div class="inline-controls-row">
+                <div class="inline-select-group">
+                  <label class="field-label" for="exampleUrlSelect">Examples</label>
+                  <select id="exampleUrlSelect" class="select select-sm">
+                    <option value="">Load sample website...</option>
+                    <option value="https://en.m.wikipedia.org">Wikipedia Mobile</option>
+                    <option value="https://news.ycombinator.com">Hacker News</option>
+                    <option value="https://excalidraw.com">Excalidraw</option>
+                    <option value="https://developer.mozilla.org">MDN Web Docs</option>
+                    <option value="https://github.com">GitHub (XFO Restricted)</option>
+                  </select>
+                </div>
+                <div class="inline-select-group">
+                  <label class="field-label" for="templateSelect">App Preset</label>
+                  <select id="templateSelect" class="select select-sm">
+                    <option value="">Custom Configuration</option>
+                    <option value="webapp">Standard Web App</option>
+                    <option value="saas">SaaS / Admin Workspace</option>
+                    <option value="docs">Documentation Portal</option>
+                    <option value="reader">News & Content Reader</option>
+                    <option value="storefront">Storefront / E-Commerce</option>
+                  </select>
+                </div>
               </div>
             </div>
 
-            <div class="phone-home-bar" id="phoneHomeBar">
-              <div class="home-indicator"></div>
+            <!-- Skeleton while inspecting -->
+            <div class="card hidden" id="metadataSkeleton" aria-busy="true" aria-label="Analyzing website metadata">
+              <div class="skeleton-line w-40"></div>
+              <div class="skeleton-grid">
+                <div class="skeleton-box"></div>
+                <div class="skeleton-box"></div>
+                <div class="skeleton-box"></div>
+                <div class="skeleton-box"></div>
+              </div>
+            </div>
+
+            <!-- Detected Website Metadata + Overrides -->
+            <div class="card hidden" id="detectedMetaCard">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Detected Website Signals</h2>
+                  <p class="card-desc">Extracted automatically from HTML & headers. Override identity fields anytime in Appearance.</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" id="syncDetectedBtn">Apply Detected Values</button>
+              </div>
+
+              <div class="signal-grid" id="signalGrid">
+                <div class="signal-item">
+                  <span class="signal-label">Page Title</span>
+                  <span class="signal-value" id="sigTitle">—</span>
+                </div>
+                <div class="signal-item">
+                  <span class="signal-label">Theme Color</span>
+                  <span class="signal-value mono" id="sigThemeColor">—</span>
+                </div>
+                <div class="signal-item">
+                  <span class="signal-label">HTTPS & HSTS</span>
+                  <span class="signal-value" id="sigHttps">—</span>
+                </div>
+                <div class="signal-item">
+                  <span class="signal-label">Mobile Viewport</span>
+                  <span class="signal-value" id="sigViewport">—</span>
+                </div>
+                <div class="signal-item">
+                  <span class="signal-label">Web App Manifest</span>
+                  <span class="signal-value" id="sigManifest">—</span>
+                </div>
+                <div class="signal-item">
+                  <span class="signal-label">Detected Description</span>
+                  <span class="signal-value sig-truncate" id="sigDescription">—</span>
+                </div>
+              </div>
             </div>
           </div>
 
-        </div>
-      </section>
+          <!-- ===== STEP 2: APPEARANCE & IDENTITY ===== -->
+          <div class="step-panel" id="step-2" role="tabpanel">
+            <!-- Identity Summary Card -->
+            <div class="identity-banner">
+              <div class="identity-left">
+                <div class="identity-icon-frame" id="identityIconBox">
+                  <span id="identityIconFallback">A</span>
+                  <img id="identityIconImg" class="hidden" alt="App launcher icon preview" />
+                </div>
+                <div class="identity-meta">
+                  <div class="identity-name-row">
+                    <span class="identity-name" id="identityNameText">My App</span>
+                    <span class="mono badge-muted" id="identityVersionText">v1.0.0 (1)</span>
+                  </div>
+                  <div class="mono identity-pkg" id="identityPkgText">com.webtoapp.myapp</div>
+                </div>
+              </div>
+              <div class="identity-swatch" title="Active primary color">
+                <span class="swatch-dot" id="identityColorDot" style="background:#34D399"></span>
+                <span class="mono swatch-hex" id="identityColorText">#34D399</span>
+              </div>
+            </div>
 
-    </div>
+            <!-- Application Identity Form -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Application Identity & Branding</h2>
+                  <p class="card-desc">Configure Android package identifiers, release versioning, and system chrome colors.</p>
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label class="field-label" for="appNameInput">Application Name</label>
+                  <input type="text" id="appNameInput" class="input" maxlength="50" placeholder="My Android App" />
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="packageNameInput">
+                    Package Name (Application ID)
+                  </label>
+                  <div class="input-with-btn">
+                    <input type="text" id="packageNameInput" class="input mono" maxlength="60" placeholder="com.webtoapp.myapp" spellcheck="false" />
+                    <button type="button" class="btn btn-secondary btn-sm" id="autoPackageBtn">Auto</button>
+                  </div>
+                  <p class="field-error hidden" id="packageErrorMsg"></p>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="versionNameInput">Version Name</label>
+                  <input type="text" id="versionNameInput" class="input mono" maxlength="24" value="1.0.0" placeholder="1.0.0" />
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="versionCodeInput">Version Code</label>
+                  <input type="number" id="versionCodeInput" class="input mono" min="1" max="2100000000" value="1" />
+                </div>
+              </div>
+
+              <div class="field-group mt-12">
+                <label class="field-label" for="appDescriptionInput">Application Description <span class="label-hint">(metadata & project notes)</span></label>
+                <input type="text" id="appDescriptionInput" class="input" maxlength="240" placeholder="Short summary of your mobile app..." />
+              </div>
+
+              <div class="color-row mt-12">
+                <div class="field-group">
+                  <label class="field-label" for="themeColorHex">Primary Theme Color</label>
+                  <div class="color-input-wrap">
+                    <input type="color" id="themeColorPicker" value="#34D399" aria-label="Pick primary theme color" />
+                    <input type="text" id="themeColorHex" class="input mono" value="#34D399" maxlength="7" />
+                  </div>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="statusBarColorHex">
+                    Status Bar Color
+                    <button type="button" class="link-btn" id="matchStatusColorBtn">Match primary</button>
+                  </label>
+                  <div class="color-input-wrap">
+                    <input type="color" id="statusBarColorPicker" value="#34D399" aria-label="Pick status bar color" />
+                    <input type="text" id="statusBarColorHex" class="input mono" value="" placeholder="Match theme" maxlength="7" />
+                  </div>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="navBarColorHex">Navigation Bar Color</label>
+                  <div class="color-input-wrap">
+                    <input type="color" id="navBarColorPicker" value="#0C0D10" aria-label="Pick navigation bar color" />
+                    <input type="text" id="navBarColorHex" class="input mono" value="#0C0D10" maxlength="7" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Launcher Icon Editor -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Launcher Icon Editor</h2>
+                  <p class="card-desc">Upload custom artwork or crop the fetched favicon across Android rounded, square, and adaptive shapes.</p>
+                </div>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-secondary btn-sm" id="uploadIconBtn">Upload</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="fetchFaviconBtn">Fetch Favicon</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="resetIconBtn">Reset</button>
+                  <input type="file" id="iconFileInput" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden />
+                </div>
+              </div>
+
+              <div class="icon-editor-grid">
+                <div class="icon-shape-previews">
+                  <div class="shape-preview-card">
+                    <canvas id="iconCropCanvas" width="128" height="128" class="crop-canvas" title="Drag to pan icon crop"></canvas>
+                    <span class="shape-label">Crop & Preview</span>
+                  </div>
+                  <div class="shape-variants">
+                    <div class="variant-box">
+                      <div class="variant-thumb is-rounded" id="previewShapeRounded"></div>
+                      <span>Rounded</span>
+                    </div>
+                    <div class="variant-box">
+                      <div class="variant-thumb is-square" id="previewShapeSquare"></div>
+                      <span>Square</span>
+                    </div>
+                    <div class="variant-box">
+                      <div class="variant-thumb is-adaptive" id="previewShapeAdaptive"></div>
+                      <span>Adaptive</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="icon-controls">
+                  <div class="field-group">
+                    <label class="field-label">Launcher Shape Mask</label>
+                    <div class="segmented" role="radiogroup" aria-label="Icon Shape">
+                      <button type="button" class="seg-btn is-active" data-icon-shape="rounded">Rounded</button>
+                      <button type="button" class="seg-btn" data-icon-shape="square">Square</button>
+                      <button type="button" class="seg-btn" data-icon-shape="adaptive">Adaptive</button>
+                    </div>
+                  </div>
+
+                  <div class="field-group">
+                    <label class="field-label" for="iconBgColorHex">
+                      Icon Background Fill
+                      <button type="button" class="link-btn" id="clearIconBgBtn">Transparent</button>
+                    </label>
+                    <div class="color-input-wrap">
+                      <input type="color" id="iconBgColorPicker" value="#15171C" aria-label="Icon background color" />
+                      <input type="text" id="iconBgColorHex" class="input mono" value="" placeholder="Transparent / Auto" maxlength="7" />
+                    </div>
+                  </div>
+
+                  <div class="field-group">
+                    <div class="range-head">
+                      <label class="field-label" for="iconZoomRange">Image Crop Zoom</label>
+                      <span class="mono label-hint" id="iconZoomValue">1.0x</span>
+                    </div>
+                    <input type="range" id="iconZoomRange" min="1" max="2.5" step="0.05" value="1" class="range-input" />
+                    <div class="btn-row mt-8">
+                      <button type="button" class="btn btn-secondary btn-sm" id="applyIconCropBtn">Apply Crop</button>
+                      <button type="button" class="btn btn-ghost btn-sm" id="resetIconCropBtn">Center</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Expandable Splash Screen Editor -->
+            <details class="accordion-card" id="splashAccordion">
+              <summary class="accordion-summary">
+                <div>
+                  <span class="accordion-title">Splash Screen Editor</span>
+                  <span class="accordion-sub">Shown at app launch while the WebView initializes</span>
+                </div>
+                <span class="accordion-tag" id="splashSummaryTag">Enabled · 450ms</span>
+              </summary>
+              <div class="accordion-body">
+                <div class="setting-row-inline">
+                  <label class="switch-label" for="splashEnabledCheck">
+                    <span>Enable Startup Splash Screen</span>
+                    <span class="field-hint">Fades out smoothly when the initial page begins painting.</span>
+                  </label>
+                  <input type="checkbox" id="splashEnabledCheck" class="toggle" checked />
+                </div>
+                <div class="form-grid-2 mt-12">
+                  <div class="field-group">
+                    <label class="field-label" for="splashColorHex">Splash Background Color</label>
+                    <div class="color-input-wrap">
+                      <input type="color" id="splashColorPicker" value="#0C0D10" aria-label="Splash background color" />
+                      <input type="text" id="splashColorHex" class="input mono" value="#0C0D10" maxlength="7" />
+                    </div>
+                  </div>
+                  <div class="field-group">
+                    <div class="range-head">
+                      <label class="field-label" for="splashDurationRange">Minimum Display Duration</label>
+                      <span class="mono label-hint" id="splashDurationVal">450ms</span>
+                    </div>
+                    <input type="range" id="splashDurationRange" min="0" max="3000" step="50" value="450" class="range-input" />
+                  </div>
+                </div>
+                <div class="mt-12">
+                  <button type="button" class="btn btn-secondary btn-sm" id="previewSplashBtn">Preview Splash in Device Frame</button>
+                </div>
+              </div>
+            </details>
+
+            <!-- Expandable Offline Screen Editor -->
+            <details class="accordion-card" id="offlineAccordion">
+              <summary class="accordion-summary">
+                <div>
+                  <span class="accordion-title">Offline Experience Editor</span>
+                  <span class="accordion-sub">Customize native fallback copy when the device loses connectivity</span>
+                </div>
+                <span class="accordion-tag" id="offlineSummaryTag">Native Fallback On</span>
+              </summary>
+              <div class="accordion-body">
+                <div class="setting-row-inline">
+                  <label class="switch-label" for="offlinePageCheck">
+                    <span>Enable Native Offline Screen</span>
+                    <span class="field-hint">Replaces Chrome's generic net::ERR_INTERNET_DISCONNECTED page.</span>
+                  </label>
+                  <input type="checkbox" id="offlinePageCheck" class="toggle" checked />
+                </div>
+                <div class="form-grid-2 mt-12">
+                  <div class="field-group">
+                    <label class="field-label" for="offlineHeadingInput">Offline Heading</label>
+                    <input type="text" id="offlineHeadingInput" class="input" maxlength="60" value="No Internet Connection" />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="offlineRetryTextInput">Retry Button Label</label>
+                    <input type="text" id="offlineRetryTextInput" class="input" maxlength="32" value="Retry Connection" />
+                  </div>
+                </div>
+                <div class="field-group mt-12">
+                  <label class="field-label" for="offlineDescriptionInput">Offline Message</label>
+                  <input type="text" id="offlineDescriptionInput" class="input" maxlength="140" value="Please check your Wi-Fi or mobile data connection and try again." />
+                </div>
+                <div class="mt-12">
+                  <button type="button" class="btn btn-secondary btn-sm" id="previewOfflineBtn">Preview Offline in Device Frame</button>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- ===== STEP 3: STRUCTURED SETTINGS PANEL ===== -->
+          <div class="step-panel" id="step-3" role="tabpanel">
+            <div class="settings-backdrop hidden" id="settingsDrawerBackdrop"></div>
+            <div class="card settings-shell" id="settingsShellCard">
+              <div class="settings-header">
+                <div>
+                  <h2 class="card-title">App & Android Settings</h2>
+                  <p class="card-desc">Every option maps directly to the generated Android runtime configuration and manifest.</p>
+                </div>
+                <div class="btn-row">
+                  <span class="badge-warning hidden" id="unsavedSettingsBadge">Unsaved Changes</span>
+                  <button type="button" class="btn btn-ghost btn-sm hidden" id="closeSettingsDrawerBtn" aria-label="Close settings drawer">Close</button>
+                </div>
+              </div>
+
+              <!-- 6 Settings Tabs -->
+              <div class="settings-tabs" role="tablist" aria-label="Settings Categories">
+                <button type="button" class="settings-tab is-active" role="tab" aria-selected="true" data-stab="general">General</button>
+                <button type="button" class="settings-tab" role="tab" aria-selected="false" data-stab="appearance">Appearance</button>
+                <button type="button" class="settings-tab" role="tab" aria-selected="false" data-stab="webview">WebView</button>
+                <button type="button" class="settings-tab" role="tab" aria-selected="false" data-stab="permissions">Permissions</button>
+                <button type="button" class="settings-tab" role="tab" aria-selected="false" data-stab="network">Network</button>
+                <button type="button" class="settings-tab" role="tab" aria-selected="false" data-stab="advanced">Advanced</button>
+              </div>
+
+              <div class="settings-body">
+                <!-- Tab: General -->
+                <div class="settings-pane is-active" data-spane="general">
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="orientationSelect">Screen Orientation</label>
+                      <p class="setting-desc">Controls Android Activity screen orientation lock.</p>
+                    </div>
+                    <select id="orientationSelect" class="select select-compact" data-setting="orientation">
+                      <option value="auto">Auto Rotate (Sensor)</option>
+                      <option value="portrait">Portrait Locked</option>
+                      <option value="landscape">Landscape Locked</option>
+                    </select>
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="immersiveCheck">Immersive Fullscreen Mode</label>
+                      <p class="setting-desc">Hides system status and navigation bars while preserving keyboard insets.</p>
+                    </div>
+                    <input type="checkbox" id="immersiveCheck" class="toggle" data-setting="enableImmersiveMode" />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="keepScreenOnCheck">Keep Screen On</label>
+                      <p class="setting-desc">Prevents Android display timeout while the app is in foreground.</p>
+                    </div>
+                    <input type="checkbox" id="keepScreenOnCheck" class="toggle" data-setting="keepScreenOn" />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="backBehaviorSelect">Android Back Button Behavior</label>
+                      <p class="setting-desc">Choose whether back navigation at root exits immediately or asks twice.</p>
+                    </div>
+                    <select id="backBehaviorSelect" class="select select-compact" data-setting="backBehavior">
+                      <option value="history_exit">Web History, then Exit</option>
+                      <option value="confirm_exit">Web History, then Press Twice to Exit</option>
+                    </select>
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="widgetCheck">Home Screen Launcher Widget</label>
+                      <p class="setting-desc">Includes an Android AppWidget shortcut provider in the manifest.</p>
+                    </div>
+                    <input type="checkbox" id="widgetCheck" class="toggle" data-setting="enableWidget" checked />
+                  </div>
+                </div>
+
+                <!-- Tab: Appearance -->
+                <div class="settings-pane" data-spane="appearance">
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="showToolbarCheck">Native Top App Toolbar</label>
+                      <p class="setting-desc">Displays a minimal native header bar with Back, App Title, and Refresh actions.</p>
+                    </div>
+                    <input type="checkbox" id="showToolbarCheck" class="toggle" data-setting="showToolbar" />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="showStatusBarCheck">Show System Status Bar</label>
+                      <p class="setting-desc">Keeps clock and battery strip visible unless Immersive Mode is active.</p>
+                    </div>
+                    <input type="checkbox" id="showStatusBarCheck" class="toggle" data-setting="showStatusBar" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="showNavBarCheck">Show System Navigation Bar</label>
+                      <p class="setting-desc">Renders system navigation bar tinted to your configured navigation color.</p>
+                    </div>
+                    <input type="checkbox" id="showNavBarCheck" class="toggle" data-setting="showNavigationBar" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="progressBarCheck">Top Loading Progress Indicator</label>
+                      <p class="setting-desc">Shows a 3dp top progress bar inside the WebView while pages navigate.</p>
+                    </div>
+                    <input type="checkbox" id="progressBarCheck" class="toggle" data-setting="progressBar" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="loadingColorCheck">Match Theme Color on Launch</label>
+                      <p class="setting-desc">Applies your primary color as the WebView initial canvas background to avoid flash.</p>
+                    </div>
+                    <input type="checkbox" id="loadingColorCheck" class="toggle" data-setting="loadingColor" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="darkModeSelect">Algorithmic WebView Darkening</label>
+                      <p class="setting-desc">Controls Android WebSettingsCompat / WebView force-dark behavior (API 29+).</p>
+                    </div>
+                    <select id="darkModeSelect" class="select select-compact" data-setting="darkMode">
+                      <option value="off">Follow Website Default</option>
+                      <option value="auto">Auto (Follow System Dark Theme)</option>
+                      <option value="always">Force Dark Mode</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Tab: WebView -->
+                <div class="settings-pane" data-spane="webview">
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="jsEnabledCheck">JavaScript Execution</label>
+                      <p class="setting-desc">Required for modern web apps, React/Vue SPAs, and interactive forms.</p>
+                    </div>
+                    <input type="checkbox" id="jsEnabledCheck" class="toggle" data-setting="javascriptEnabled" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="domStorageCheck">DOM Storage & IndexedDB</label>
+                      <p class="setting-desc">Allows localStorage and sessionStorage persistence inside the APK.</p>
+                    </div>
+                    <input type="checkbox" id="domStorageCheck" class="toggle" data-setting="domStorageEnabled" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="cookiesCheck">Cookies & Session Persistence</label>
+                      <p class="setting-desc">Persists login cookies and third-party checkout/auth tokens across restarts.</p>
+                    </div>
+                    <input type="checkbox" id="cookiesCheck" class="toggle" data-setting="cookiesEnabled" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="cacheModeSelect">HTTP Cache Strategy</label>
+                      <p class="setting-desc">Controls WebView cache usage versus live network revalidation.</p>
+                    </div>
+                    <select id="cacheModeSelect" class="select select-compact" data-setting="cacheMode">
+                      <option value="default">Standard HTTP Cache</option>
+                      <option value="no_cache">Always Bypass Cache (Live)</option>
+                      <option value="cache_else_network">Prefer Cache (Faster Repeat Loads)</option>
+                    </select>
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="pullToRefreshCheck">Swipe-to-Refresh</label>
+                      <p class="setting-desc">Pull down at the top of the page using SwipeRefreshLayout.</p>
+                    </div>
+                    <input type="checkbox" id="pullToRefreshCheck" class="toggle" data-setting="enablePullToRefresh" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="pinchZoomCheck">Pinch-to-Zoom Controls</label>
+                      <p class="setting-desc">Enables multi-touch zoom without on-screen +/- chrome buttons.</p>
+                    </div>
+                    <input type="checkbox" id="pinchZoomCheck" class="toggle" data-setting="pinchZoom" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="fileUploadCheck">File Upload Picker</label>
+                      <p class="setting-desc">Handles &lt;input type="file"&gt; via Android system file and photo chooser.</p>
+                    </div>
+                    <input type="checkbox" id="fileUploadCheck" class="toggle" data-setting="fileUploadEnabled" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="fileDownloadCheck">Android Download Manager</label>
+                      <p class="setting-desc">Routes downloadable links into Android's native Downloads queue.</p>
+                    </div>
+                    <input type="checkbox" id="fileDownloadCheck" class="toggle" data-setting="fileDownloadEnabled" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="externalLinksCheck">Open External Domains in Chrome</label>
+                      <p class="setting-desc">Third-party hosts launch in system browser; same-site links stay inside app.</p>
+                    </div>
+                    <input type="checkbox" id="externalLinksCheck" class="toggle" data-setting="externalLinks" />
+                  </div>
+                </div>
+
+                <!-- Tab: Permissions -->
+                <div class="settings-pane" data-spane="permissions">
+                  <div class="info-callout">
+                    Sensitive permissions are disabled by default unless required by your site to minimize Android install prompts.
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <span class="setting-title">Internet & Network State <span class="badge-muted">Required</span></span>
+                      <p class="setting-desc"><code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code> are mandatory to load pages and detect offline status.</p>
+                    </div>
+                    <input type="checkbox" class="toggle" checked disabled aria-label="Internet permission always enabled" />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="permCameraCheck">Camera Access <span class="badge-rec hidden" id="recPermCamera">Detected</span></label>
+                      <p class="setting-desc">Declares <code>CAMERA</code> for QR scanners, photo capture, and WebRTC video calls.</p>
+                    </div>
+                    <input type="checkbox" id="permCameraCheck" class="toggle" data-perm="android.permission.CAMERA" />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="permMicCheck">Microphone Access <span class="badge-rec hidden" id="recPermMic">Detected</span></label>
+                      <p class="setting-desc">Declares <code>RECORD_AUDIO</code> for voice recording and audio chat sessions.</p>
+                    </div>
+                    <input type="checkbox" id="permMicCheck" class="toggle" data-perm="android.permission.RECORD_AUDIO" />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="permLocationCheck">GPS Geolocation <span class="badge-rec hidden" id="recPermLocation">Detected</span></label>
+                      <p class="setting-desc">Declares fine & coarse location for maps and <code>navigator.geolocation</code> prompts.</p>
+                    </div>
+                    <input type="checkbox" id="permLocationCheck" class="toggle" data-perm="android.permission.ACCESS_FINE_LOCATION" />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="permNotifCheck">Notifications Permission <span class="badge-rec hidden" id="recPermNotif">Detected</span></label>
+                      <p class="setting-desc">Declares <code>POST_NOTIFICATIONS</code> for Android 13+ foreground alert dialogs.</p>
+                    </div>
+                    <input type="checkbox" id="permNotifCheck" class="toggle" data-perm="android.permission.POST_NOTIFICATIONS" />
+                  </div>
+                </div>
+
+                <!-- Tab: Network -->
+                <div class="settings-pane" data-spane="network">
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="offlineNetworkCheck">Native Offline Fallback & Retry</label>
+                      <p class="setting-desc">Intercepts connection timeouts/DNS failures cleanly with your configured Offline Screen.</p>
+                    </div>
+                    <input type="checkbox" id="offlineNetworkCheck" class="toggle" data-setting="offlinePage" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="cloudflareCheck">Cloudflare & OAuth UA Compatibility</label>
+                      <p class="setting-desc">Strips the Android <code>; wv</code> token from the WebView User-Agent for Turnstile & sign-in flows.</p>
+                    </div>
+                    <input type="checkbox" id="cloudflareCheck" class="toggle" data-setting="cloudflareCompat" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <span class="setting-title">Native Retry & Timeout Handling</span>
+                      <p class="setting-desc">The Android shell monitors connectivity changes and retries the failed URL automatically when restored.</p>
+                    </div>
+                    <span class="badge-muted">Built-in</span>
+                  </div>
+                </div>
+
+                <!-- Tab: Advanced -->
+                <div class="settings-pane" data-spane="advanced">
+                  <div class="sdk-meta-row">
+                    <div class="sdk-pill">Min SDK: <span class="mono">API 24 (Android 7.0)</span></div>
+                    <div class="sdk-pill">Target SDK: <span class="mono">API 34 (Android 14)</span></div>
+                    <div class="sdk-pill">Signer: <span class="mono" id="advancedSignerMeta">Server RSA-2048</span></div>
+                  </div>
+
+                  <div class="setting-item mt-12">
+                    <div class="setting-info">
+                      <label class="setting-title" for="engineSelect">APK Compilation Engine</label>
+                      <p class="setting-desc">Instant Binary patches prebuilt release DEX/AXML in &lt;1s; Gradle SDK compiles from source locally.</p>
+                    </div>
+                    <select id="engineSelect" class="select select-compact" data-setting="engine">
+                      <option value="instant">Instant Binary Engine (&lt;1s)</option>
+                      <option value="gradle" id="gradleEngineOption">Local Android Gradle SDK</option>
+                    </select>
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="deepLinkCheck">Universal App Deep Linking</label>
+                      <p class="setting-desc">Registers <code>android:autoVerify="true"</code> intent filters for your website domain.</p>
+                    </div>
+                    <input type="checkbox" id="deepLinkCheck" class="toggle" data-setting="enableDeepLinking" checked />
+                  </div>
+
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-title" for="desktopModeCheck">Request Desktop Site Layout</label>
+                      <p class="setting-desc">Overrides mobile viewport & desktop Linux User-Agent inside the APK.</p>
+                    </div>
+                    <input type="checkbox" id="desktopModeCheck" class="toggle" data-setting="desktopMode" />
+                  </div>
+
+                  <div class="field-group mt-12">
+                    <label class="field-label" for="allowedDomainsInput">Allowed In-App Navigation Domains <span class="label-hint">(comma-separated, optional)</span></label>
+                    <input type="text" id="allowedDomainsInput" class="input mono" placeholder="auth.example.com, cdn.example.com" data-setting="allowedDomains" />
+                  </div>
+
+                  <div class="field-group mt-12">
+                    <label class="field-label" for="userAgentInput">Custom User-Agent Override <span class="label-hint">(optional)</span></label>
+                    <input type="text" id="userAgentInput" class="input mono" placeholder="Leave blank for default Chrome Mobile UA" data-setting="userAgent" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Sticky Settings Footer -->
+              <div class="settings-footer">
+                <span class="settings-status-note" id="settingsFooterNote">All settings synchronized</span>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-ghost btn-sm" id="resetSettingsBtn">Reset to Default</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="saveSettingsBtn">Save Changes</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== STEP 4: DIAGNOSTICS, BUILD & DOWNLOAD ===== -->
+          <div class="step-panel" id="step-4" role="tabpanel">
+            <!-- Diagnostic Compatibility Dashboard -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Website Compatibility Diagnostics</h2>
+                  <p class="card-desc">Combines automated document inspection with clear indicators for behaviors that require device testing.</p>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="rerunCompatBtn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                  <span>Run Again</span>
+                </button>
+              </div>
+
+              <div class="compat-summary-bar" id="compatSummaryBar">
+                <span class="diag-stat is-pass"><strong id="statPassed">0</strong> Passed</span>
+                <span class="diag-stat is-warn"><strong id="statWarning">0</strong> Warning</span>
+                <span class="diag-stat is-fail"><strong id="statFailed">0</strong> Failed</span>
+                <span class="diag-stat is-untested"><strong id="statUntested">0</strong> Needs Device Test</span>
+              </div>
+
+              <div class="compat-list" id="compatChecksList">
+                <div class="empty-inline">Analyze a website in Step 1 to run all 11 WebView diagnostic checks.</div>
+              </div>
+            </div>
+
+            <!-- Build Trigger & Readiness -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Build Signed Android APK</h2>
+                  <p class="card-desc">Signed server-side with v2 APK Signature Scheme (RSA-2048, 4-byte aligned).</p>
+                </div>
+                <span class="badge-muted mono" id="signingFingerprintSummary">Loading signer...</span>
+              </div>
+
+              <div class="readiness-row" id="preBuildChecklist">
+                <span class="ready-item" id="readyUrlCheck">Website URL</span>
+                <span class="ready-item" id="readyNameCheck">App Name</span>
+                <span class="ready-item" id="readyPkgCheck">Package ID</span>
+                <span class="ready-item" id="readyVersionCheck">Version Code</span>
+              </div>
+
+              <div class="build-cta-bar">
+                <div class="build-meta-summary">
+                  <div class="mono" id="buildTargetSummary">No target URL configured</div>
+                  <div class="field-hint" id="buildEngineSummary">Engine: Instant Binary Builder (&lt;1s)</div>
+                </div>
+                <button type="button" class="btn btn-primary btn-lg" id="buildApkBtn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                  <span>Build APK</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Real Build Progress Card -->
+            <div class="card hidden" id="buildProgressCard" aria-live="polite">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title" id="buildProgressTitle">Compiling APK...</h2>
+                  <p class="card-desc" id="buildProgressStep">Initializing pipeline...</p>
+                </div>
+                <span class="mono badge-accent" id="buildElapsedBadge">0.0s</span>
+              </div>
+
+              <div class="progress-track">
+                <div class="progress-fill" id="buildProgressFill" style="width: 8%"></div>
+              </div>
+
+              <details class="logs-details mt-12">
+                <summary class="logs-summary">Inspect Build Logs</summary>
+                <pre class="logs-pre mono" id="buildLogsPre"></pre>
+              </details>
+            </div>
+
+            <!-- Build Result Card -->
+            <div class="card result-card hidden" id="buildResultCard">
+              <div class="result-head">
+                <div class="result-badge-wrap">
+                  <span class="result-check" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </span>
+                  <div>
+                    <h2 class="card-title" id="resultTitle">Signed APK Ready</h2>
+                    <p class="card-desc mono" id="resultSubtitle">Build #—</p>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" id="openInstallGuideBtn">How to Install</button>
+              </div>
+
+              <div class="result-layout">
+                <div class="result-meta-grid">
+                  <div class="meta-cell">
+                    <span class="meta-label">Build ID</span>
+                    <span class="meta-value mono" id="resBuildId">—</span>
+                  </div>
+                  <div class="meta-cell">
+                    <span class="meta-label">Completed</span>
+                    <span class="meta-value" id="resCompletedAt">—</span>
+                  </div>
+                  <div class="meta-cell">
+                    <span class="meta-label">Version</span>
+                    <span class="meta-value mono" id="resVersion">—</span>
+                  </div>
+                  <div class="meta-cell">
+                    <span class="meta-label">Package Size</span>
+                    <span class="meta-value mono" id="resSize">—</span>
+                  </div>
+                  <div class="meta-cell full-span">
+                    <span class="meta-label">Signing Certificate (SHA-256 · v2 Verified)</span>
+                    <span class="meta-value mono hash-truncate" id="resSha256">—</span>
+                  </div>
+                </div>
+
+                <div class="qr-panel" id="resultQrPanel">
+                  <img id="resultQrImg" class="qr-img hidden" alt="QR code to download generated APK" />
+                  <p class="qr-note" id="resultQrNote"></p>
+                </div>
+              </div>
+
+              <div class="result-actions">
+                <button type="button" class="btn btn-primary" id="downloadApkBtn">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  <span>Download APK</span>
+                </button>
+                <button type="button" class="btn btn-secondary" id="copyDownloadLinkBtn">Copy Download Link</button>
+                <button type="button" class="btn btn-ghost" id="viewResultLogsBtn">View Logs</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step Navigation Footer -->
+          <div class="step-footer">
+            <button type="button" class="btn btn-secondary" id="stepPrevBtn" disabled>Previous</button>
+            <div class="step-footer-right">
+              <button type="button" class="btn btn-primary" id="stepNextBtn">Continue to Appearance</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT 40%: LIVE ANDROID PREVIEW -->
+        <aside class="workspace-preview" id="workspacePreviewPane" aria-label="Live Android Preview">
+          <div class="preview-shell" id="previewShell">
+            <div class="preview-controls-bar">
+              <div class="preview-group">
+                <button type="button" class="ctrl-btn is-active" id="orientPortraitBtn" title="Portrait Mode" aria-label="Portrait orientation">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="3" width="12" height="18" rx="2"></rect></svg>
+                </button>
+                <button type="button" class="ctrl-btn" id="orientLandscapeBtn" title="Landscape Mode" aria-label="Landscape orientation">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="12" rx="2"></rect></svg>
+                </button>
+              </div>
+
+              <select id="previewSizeSelect" class="select select-xs" aria-label="Device frame size">
+                <option value="sm">Small (320dp)</option>
+                <option value="md" selected>Standard (360dp)</option>
+                <option value="lg">Large (412dp)</option>
+              </select>
+
+              <select id="previewZoomSelect" class="select select-xs" aria-label="Preview scale zoom">
+                <option value="0.82">82%</option>
+                <option value="1" selected>100%</option>
+                <option value="1.15">115%</option>
+              </select>
+
+              <div class="preview-group" role="tablist" aria-label="Preview Layer">
+                <button type="button" class="ctrl-text-btn is-active" data-preview-layer="live">Web</button>
+                <button type="button" class="ctrl-text-btn" data-preview-layer="splash">Splash</button>
+                <button type="button" class="ctrl-text-btn" data-preview-layer="offline">Offline</button>
+              </div>
+
+              <div class="preview-group">
+                <button type="button" class="ctrl-btn" id="previewThemeToggleBtn" title="Toggle preview light/dark surface" aria-label="Toggle dark preview surface">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                </button>
+                <button type="button" class="ctrl-btn" id="previewRefreshBtn" title="Refresh preview" aria-label="Refresh website preview">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                </button>
+                <button type="button" class="ctrl-btn" id="previewFullscreenBtn" title="Fullscreen preview" aria-label="Toggle fullscreen preview">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="preview-stage" id="previewStage">
+              <div class="phone-device size-md" id="phoneDevice">
+                <!-- Android Status Bar -->
+                <div class="phone-status-bar" id="phoneStatusBar">
+                  <span class="mono">12:00</span>
+                  <span class="phone-camera-cutout" aria-hidden="true"></span>
+                  <span class="phone-sys-icons" aria-hidden="true">5G 100%</span>
+                </div>
+
+                <!-- Optional Native Android Toolbar -->
+                <div class="phone-native-toolbar hidden" id="phoneNativeToolbar">
+                  <button type="button" class="phone-tb-btn" id="phoneToolbarBack" title="Back" aria-label="Toolbar Back">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                  </button>
+                  <span class="phone-tb-title" id="phoneToolbarTitle">My App</span>
+                  <button type="button" class="phone-tb-btn" id="phoneToolbarRefresh" title="Reload" aria-label="Toolbar Refresh">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                  </button>
+                </div>
+
+                <!-- Top Progress Bar -->
+                <div class="phone-progress-line hidden" id="phoneProgressBar"></div>
+
+                <!-- Main Screen Viewport -->
+                <div class="phone-viewport" id="phoneViewport">
+                  <iframe
+                    id="phoneIframe"
+                    class="phone-iframe hidden"
+                    title="Android WebView Browser Approximation"
+                    sandbox="allow-scripts allow-forms allow-popups allow-same-origin"
+                  ></iframe>
+
+                  <!-- Explicit Status Overlay (Waiting / Loading / Failed / Restricted) -->
+                  <div class="phone-overlay" id="phoneStateOverlay">
+                    <div class="overlay-icon" id="overlayIcon">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="2" width="12" height="20" rx="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+                    </div>
+                    <h3 class="overlay-title" id="overlayTitle">Waiting for Website URL</h3>
+                    <p class="overlay-desc" id="overlayDesc">Enter a URL in Step 1 to inspect metadata and preview the mobile layout.</p>
+                    <div class="overlay-actions hidden" id="overlayActions">
+                      <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm hidden" id="overlayOpenWebsiteBtn">Open Website</a>
+                      <button type="button" class="btn btn-secondary btn-sm hidden" id="overlayRetryBtn">Retry Preview</button>
+                    </div>
+                  </div>
+
+                  <!-- Splash Simulation Layer -->
+                  <div class="phone-sim-layer hidden" id="phoneSplashLayer">
+                    <div class="splash-emblem" id="splashEmblemBox">
+                      <img id="splashEmblemImg" class="hidden" alt="" />
+                      <span id="splashEmblemChar">A</span>
+                    </div>
+                    <div class="splash-name" id="splashSimName">My App</div>
+                    <div class="splash-spinner"></div>
+                  </div>
+
+                  <!-- Offline Simulation Layer -->
+                  <div class="phone-sim-layer is-offline hidden" id="phoneOfflineLayer">
+                    <div class="offline-badge">OFFLINE</div>
+                    <h4 class="offline-sim-title" id="offlineSimTitle">No Internet Connection</h4>
+                    <p class="offline-sim-desc" id="offlineSimDesc">Please check your Wi-Fi or mobile data connection and try again.</p>
+                    <button type="button" class="btn btn-primary btn-sm" id="offlineSimRetryBtn">Retry Connection</button>
+                  </div>
+                </div>
+
+                <!-- Android System Navigation Bar -->
+                <div class="phone-nav-bar" id="phoneNavBar">
+                  <button type="button" class="nav-hw-btn" id="phoneNavBackBtn" title="Android Back" aria-label="Android Back">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                  </button>
+                  <button type="button" class="nav-hw-btn" id="phoneNavHomeBtn" title="Reload Start URL" aria-label="Android Home">
+                    <span class="nav-pill-bar"></span>
+                  </button>
+                  <span class="nav-hw-spacer" aria-hidden="true"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="preview-footnote">
+              <span>Browser preview · Native Android APK executes directly in Chrome Custom WebView without iframe frame restrictions.</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Mobile Sticky Build Bar -->
+      <div class="mobile-sticky-build">
+        <span class="mono mobile-sticky-name" id="mobileStickySummary">Ready to configure</span>
+        <button type="button" class="btn btn-primary btn-sm" id="mobileBuildCtaBtn">Build APK</button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: MY APPS DASHBOARD ==================== -->
+    <section id="view-apps" class="view-section">
+      <div class="dashboard-shell">
+        <div class="dashboard-head">
+          <div>
+            <h1 class="page-title">My Apps</h1>
+            <p class="page-subtitle">Manage built Android projects, launch edits, rebuild versions, or download artifacts.</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="newAppFromDashBtn">New App Project</button>
+        </div>
+
+        <div class="toolbar-row">
+          <input type="search" id="appsSearchInput" class="input search-input" placeholder="Search by app name, package ID, or URL..." />
+          <div class="toolbar-filters">
+            <select id="appsFilterSelect" class="select select-sm" aria-label="Filter apps by status">
+              <option value="all">All Statuses</option>
+              <option value="done">Ready APKs</option>
+              <option value="failed">Failed Builds</option>
+            </select>
+            <select id="appsSortSelect" class="select select-sm" aria-label="Sort apps">
+              <option value="newest">Newest Updated</option>
+              <option value="name">Name (A–Z)</option>
+              <option value="builds">Most Builds</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="apps-grid" id="myAppsGrid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: BUILD HISTORY ==================== -->
+    <section id="view-history" class="view-section">
+      <div class="dashboard-shell">
+        <div class="dashboard-head">
+          <div>
+            <h1 class="page-title">Build History</h1>
+            <p class="page-subtitle">Inspect every compilation run, review diagnostic build logs, retry failures, or download older versions.</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="refreshHistoryBtn">Refresh</button>
+        </div>
+
+        <div class="toolbar-row">
+          <input type="search" id="historySearchInput" class="input search-input" placeholder="Filter by build ID, app name, or package ID..." />
+          <div class="toolbar-filters">
+            <select id="historyStatusFilter" class="select select-sm" aria-label="Filter builds by status">
+              <option value="all">All Statuses</option>
+              <option value="done">Completed</option>
+              <option value="failed">Failed</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-responsive">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Application</th>
+                  <th>Version & Build ID</th>
+                  <th>Status</th>
+                  <th>Engine & Duration</th>
+                  <th>Size</th>
+                  <th>Completed</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <!-- ─── MODAL 1: APP SETTINGS (MINIMAL & ESSENTIAL) ────────── -->
-  <div class="modal-backdrop hidden" id="settingsModal">
-    <div class="modal-window">
-      <div class="modal-top">
-        <div>
-          <h2 class="modal-heading">App Settings</h2>
-          <p class="modal-sub">Offline support, blob downloads, deep links, and fullscreen video are enabled automatically.</p>
-        </div>
-        <button type="button" class="modal-close-btn" onclick="closeSettingsModal()" aria-label="Close">✕</button>
+  <!-- ==================== ACCESSIBLE MODALS ==================== -->
+  <!-- Documentation Modal -->
+  <div class="modal-backdrop hidden" id="docsModal" role="dialog" aria-modal="true" aria-labelledby="docsModalTitle">
+    <div class="modal-panel modal-lg">
+      <div class="modal-head">
+        <h2 class="modal-title" id="docsModalTitle">LinkToApp Developer Documentation</h2>
+        <button type="button" class="icon-btn modal-close-btn" data-close-modal="docsModal" aria-label="Close documentation">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
       </div>
+      <div class="modal-body docs-content">
+        <h3>1. Instant Binary Engine vs Local Gradle SDK</h3>
+        <p><strong>Instant Binary Engine (&lt;1s):</strong> Patches a precompiled, R8-optimized Android release base APK directly in Node.js — rewriting <code>AndroidManifest.xml</code> strings, <code>versionCode</code>, multi-density launcher PNG icons, optional permissions, and <code>assets/config.json</code>, then zip-aligning and signing with APK Signature Scheme v2.</p>
+        <p><strong>Local Android Gradle SDK:</strong> Available when running locally with Android SDK Build-Tools installed. Compiles Java sources and resources directly using Gradle.</p>
 
-      <div class="modal-scroll-body">
-        <div class="settings-group">
-          <div class="group-title">General</div>
-          <div class="form-three-col">
-            <div class="field-col">
-              <label class="field-label" for="cfgVersionName">Version</label>
-              <input type="text" id="cfgVersionName" class="text-field" value="1.0.0" maxlength="20" placeholder="1.0.0" />
-            </div>
-            <div class="field-col">
-              <label class="field-label" for="cfgOrientation">Orientation</label>
-              <select id="cfgOrientation" class="select-field">
-                <option value="auto">Auto</option>
-                <option value="portrait">Portrait</option>
-                <option value="landscape">Landscape</option>
-              </select>
-            </div>
-            <div class="field-col">
-              <label class="field-label" for="cfgDarkMode">Dark Mode</label>
-              <select id="cfgDarkMode" class="select-field">
-                <option value="off">Off</option>
-                <option value="system">System</option>
-                <option value="always">Always</option>
-              </select>
-            </div>
-          </div>
-        </div>
+        <h3>2. Browser Preview vs Native Android WebView</h3>
+        <p>The live preview renders inside your desktop browser using a proxied <code>&lt;iframe&gt;</code>. When a remote website returns <code>X-Frame-Options: DENY</code>, <code>SAMEORIGIN</code>, or restrictive <code>CSP frame-ancestors</code> headers, LinkToApp respects those security policies and marks the preview as restricted — however, the compiled Android APK loads the URL natively inside Android WebView and is unaffected by browser iframe policies.</p>
 
-        <div class="settings-group">
-          <div class="group-title">Behavior</div>
-
-          <div class="switch-card">
-            <div class="switch-meta">
-              <span class="switch-name">Immersive Fullscreen</span>
-              <span class="switch-hint">Hides system status and navigation bars.</span>
-            </div>
-            <label class="toggle-switch"><input type="checkbox" id="cfgImmersive" /><span class="toggle-track"></span></label>
-          </div>
-
-          <div class="switch-card">
-            <div class="switch-meta">
-              <span class="switch-name">Swipe-to-Refresh</span>
-              <span class="switch-hint">Pull down at the top of the page to reload.</span>
-            </div>
-            <label class="toggle-switch"><input type="checkbox" id="cfgRefresh" checked /><span class="toggle-track"></span></label>
-          </div>
-
-          <div class="switch-card">
-            <div class="switch-meta">
-              <span class="switch-name">Open External Links in Browser</span>
-              <span class="switch-hint">Third-party domains open in Chrome; same-site links stay inside app.</span>
-            </div>
-            <label class="toggle-switch"><input type="checkbox" id="cfgExternalLinks" /><span class="toggle-track"></span></label>
-          </div>
-
-          <div class="switch-card">
-            <div class="switch-meta">
-              <span class="switch-name">Home Screen Widget</span>
-              <span class="switch-hint">Includes a quick-launch Android widget using your app branding.</span>
-            </div>
-            <label class="toggle-switch"><input type="checkbox" id="cfgWidget" checked /><span class="toggle-track"></span></label>
-          </div>
-        </div>
-
-        <div class="settings-group">
-          <div class="group-title">App Permissions</div>
-          <div class="permissions-grid" id="settingsPermList"></div>
-        </div>
-      </div>
-
-      <div class="modal-bottom">
-        <button type="button" class="btn-primary-sm" onclick="closeSettingsModal()">Done</button>
+        <h3>3. Server-Managed APK Signing</h3>
+        <p>APKs are signed server-side with an RSA-2048 X.509 certificate (<code>CN=LinkToApp</code>). Private key material is never transmitted to client browsers or stored in <code>localStorage</code>; only the public certificate SHA-256 fingerprint is returned for verification.</p>
       </div>
     </div>
   </div>
 
-  <!-- ─── MODAL 2: COMPATIBILITY MATRIX ────────────────────────── -->
-  <div class="modal-backdrop hidden" id="compatModal">
-    <div class="modal-window">
-      <div class="modal-top">
-        <div>
-          <h2 class="modal-heading">Website Compatibility</h2>
-          <p class="modal-sub">Automated audit of web APIs, mobile readiness, and Android integration.</p>
-        </div>
-        <button type="button" class="modal-close-btn" onclick="closeCompatModal()" aria-label="Close">✕</button>
+  <!-- Android Installation Guide Modal -->
+  <div class="modal-backdrop hidden" id="installModal" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h2 class="modal-title" id="installModalTitle">Install APK on Android Device</h2>
+        <button type="button" class="icon-btn modal-close-btn" data-close-modal="installModal" aria-label="Close installation guide">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
       </div>
-
-      <div class="modal-scroll-body">
-        <div class="compat-summary-box">
-          <div class="score-circle-sm" id="modalScoreVal">—</div>
-          <div>
-            <div class="score-title" id="modalScoreTitle">Analyze a URL first</div>
-            <div class="score-desc" id="modalScoreDesc">Paste any website link to view its compatibility report.</div>
-          </div>
-        </div>
-        <div class="compat-cards-grid" id="compatCardsGrid"></div>
-      </div>
-
-      <div class="modal-bottom">
-        <button type="button" class="btn-secondary" onclick="closeCompatModal()">Done</button>
+      <div class="modal-body docs-content">
+        <ol class="install-steps">
+          <li>Transfer the downloaded <code>.apk</code> file to your Android phone via USB, cloud drive, or local Wi-Fi URL.</li>
+          <li>Tap the <code>.apk</code> in your Android Files app and allow <strong>Install unknown apps</strong> for your file manager or browser when prompted.</li>
+          <li>Verify the app title, launcher icon, and signer prompt, then tap <strong>Install</strong>.</li>
+          <li>Optional USB developer install: <code>adb install -r path/to/app.apk</code></li>
+        </ol>
       </div>
     </div>
   </div>
 
-  <!-- ─── MODAL 3: BUILD PROGRESS ──────────────────────────────── -->
-  <div class="modal-backdrop hidden" id="buildProgressModal">
-    <div class="modal-window build-window">
-      <div class="modal-top" style="padding: 18px 22px;">
-        <div>
-          <h2 class="modal-heading">Building APK</h2>
-          <div class="build-app-label" id="buildAppNameDisplay">Application</div>
-        </div>
+  <!-- Logs Viewer Modal -->
+  <div class="modal-backdrop hidden" id="logsModal" role="dialog" aria-modal="true" aria-labelledby="logsModalTitle">
+    <div class="modal-panel modal-lg">
+      <div class="modal-head">
+        <h2 class="modal-title" id="logsModalTitle">Build Logs</h2>
+        <button type="button" class="icon-btn modal-close-btn" data-close-modal="logsModal" aria-label="Close logs viewer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
       </div>
+      <div class="modal-body">
+        <pre class="logs-pre mono" id="modalLogsPre"></pre>
+      </div>
+    </div>
+  </div>
 
-      <div style="padding: 20px 22px; display:flex; flex-direction:column; gap:14px;">
-        <div class="progress-bar-wrap">
-          <div class="progress-fill" id="buildProgressBar"></div>
+  <!-- Action Confirmation / Rename Modal -->
+  <div class="modal-backdrop hidden" id="actionModal" role="dialog" aria-modal="true" aria-labelledby="actionModalTitle">
+    <div class="modal-panel modal-sm">
+      <div class="modal-head">
+        <h2 class="modal-title" id="actionModalTitle">Confirm Action</h2>
+        <button type="button" class="icon-btn modal-close-btn" data-close-modal="actionModal" aria-label="Close dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="card-desc" id="actionModalMessage"></p>
+        <div class="field-group mt-12 hidden" id="actionModalInputWrap">
+          <label class="field-label" for="actionModalInput" id="actionModalInputLabel">New Name</label>
+          <input type="text" id="actionModalInput" class="input" maxlength="50" />
         </div>
-        <div class="progress-info-row">
-          <span class="progress-stage-name" id="buildStageName">Preparing template...</span>
-          <span class="progress-pct-num" id="buildPctNum">0%</span>
-        </div>
-
-        <div class="pipeline-grid">
-          <div class="pipe-node" id="node-0">1. Template</div>
-          <div class="pipe-node" id="node-1">2. Icons</div>
-          <div class="pipe-node" id="node-2">3. Manifest</div>
-          <div class="pipe-node" id="node-3">4. Align ZIP</div>
-          <div class="pipe-node" id="node-4">5. Sign v2</div>
-          <div class="pipe-node" id="node-5">6. Verify</div>
-        </div>
-
-        <div class="console-box">
-          <div class="console-header">
-            <span>Build Output</span>
-            <button type="button" class="console-expand-btn" onclick="toggleConsoleSize()" id="consoleToggleBtn">Expand</button>
-          </div>
-          <pre class="console-body" id="consoleLogOutput">Initializing build...</pre>
+        <div class="btn-row justify-end mt-16">
+          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="actionModal">Cancel</button>
+          <button type="button" class="btn btn-primary btn-sm" id="actionModalConfirmBtn">Confirm</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ─── MODAL 4: DOWNLOAD READY ──────────────────────────────── -->
-  <div class="modal-backdrop hidden" id="downloadModal">
-    <div class="modal-window download-window">
-      <div class="success-ring">✓</div>
-      <div>
-        <h2 class="modal-heading">APK Ready to Install</h2>
-        <p class="modal-sub" id="dlSubSummary">Signed with APK Signature Scheme v2 for Android 7.0–16.</p>
-      </div>
+  <!-- Accessible Live Toast Region -->
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
 
-      <div class="apk-card-preview">
-        <img id="dlIconPreview" class="apk-icon" src="" alt="Icon" />
-        <div class="apk-meta">
-          <div class="apk-title" id="dlTitleText">App Name</div>
-          <div class="apk-pkg" id="dlPkgText">com.webtoapp.example</div>
-          <div class="apk-badges">
-            <span class="badge" id="dlSizeBadge">0.8 MB</span>
-            <span class="badge" id="dlTimeBadge">~50ms</span>
-            <span class="badge">v2 Signed</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="dl-split-grid" id="dlSplitGrid">
-        <div class="dl-left-actions">
-          <a id="apkDownloadLink" href="#" class="btn-dl-primary" download>
-            <svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Download APK
-          </a>
-          <button type="button" class="btn-secondary" onclick="closeDownloadModal()">
-            Build Another App
-          </button>
-        </div>
-
-        <div class="dl-qr-box" id="dlQrBox">
-          <img id="dlQrImage" src="" alt="QR Code" class="qr-code-img" />
-          <span class="qr-text">Scan on phone</span>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ─── MODAL 5: MY APPS & HISTORY ───────────────────────────── -->
-  <div class="modal-backdrop hidden" id="historyModal">
-    <div class="modal-window history-window">
-      <div class="modal-top">
-        <div>
-          <h2 class="modal-heading">My Apps</h2>
-          <p class="modal-sub">Reload any project with its Package ID to publish seamless in-place updates.</p>
-        </div>
-        <button type="button" class="modal-close-btn" onclick="closeHistoryModal()" aria-label="Close">✕</button>
-      </div>
-
-      <div class="modal-scroll-body">
-        <div class="history-list-grid" id="historyItemsList"></div>
-        <div class="history-empty-box hidden" id="historyEmptyBox">
-          <span>No apps built yet. Paste a URL to generate your first Android APK.</span>
-        </div>
-      </div>
-
-      <div class="modal-bottom">
-        <button type="button" class="btn-secondary" onclick="closeHistoryModal()">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ─── MODAL 6: SIGNING KEY MANAGER ─────────────────────────── -->
-  <div class="modal-backdrop hidden" id="keyModal">
-    <div class="modal-window">
-      <div class="modal-top">
-        <div>
-          <h2 class="modal-heading">App Signing Key</h2>
-          <p class="modal-sub">RSA-2048 identity used to sign every APK you build here.</p>
-        </div>
-        <button type="button" class="modal-close-btn" onclick="closeKeyModal()" aria-label="Close">✕</button>
-      </div>
-
-      <div class="modal-scroll-body">
-        <div class="key-warning-box">
-          Keep your signing key backed up. Losing it requires uninstalling existing apps before installing future updates.
-        </div>
-
-        <div class="settings-group">
-          <div class="group-title">SHA-256 Certificate Fingerprint</div>
-          <div class="fingerprint-box" id="keyFingerprintBox">Initializing...</div>
-        </div>
-
-        <div class="key-actions-row">
-          <button type="button" class="btn-secondary" onclick="backupSigningKey()">Back Up Key (.json)</button>
-          <button type="button" class="btn-secondary" onclick="triggerKeyRestore()">Restore Key</button>
-          <button type="button" class="btn-danger-outline" onclick="regenerateSigningKey()">New Key</button>
-          <input type="file" id="keyRestoreInput" accept="application/json,.json" class="hidden" onchange="handleKeyRestoreFile(event)" />
-        </div>
-      </div>
-
-      <div class="modal-bottom">
-        <button type="button" class="btn-primary-sm" onclick="closeKeyModal()">Done</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="/js/app.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

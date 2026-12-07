@@ -290,9 +290,56 @@ function prunePermissionsXml(axml, allowedSet, prunableSet) {
   });
 }
 
+/**
+ * Updates integer android:versionCode on the root <manifest> tag in binary AXML.
+ */
+function patchManifestVersionCode(axml, versionCode) {
+  const code = parseInt(versionCode, 10);
+  if (!Number.isFinite(code) || code < 1 || code > 2100000000) return axml;
+
+  const buf = Buffer.from(axml);
+  const pool = parseStringPool(buf);
+  const strings = pool.strings;
+  let pos = pool.end;
+
+  while (pos + 8 <= buf.length) {
+    const chunkType = buf.readUInt16LE(pos);
+    const chunkSize = buf.readUInt32LE(pos + 4);
+    if (chunkSize < 8 || pos + chunkSize > buf.length) break;
+
+    if (chunkType === START_ELEMENT_TYPE && chunkSize >= 36) {
+      const nameIdx = buf.readInt32LE(pos + 20);
+      const tagName = nameIdx >= 0 && nameIdx < strings.length ? strings[nameIdx] : '';
+      if (tagName === 'manifest') {
+        const attrStart = buf.readUInt16LE(pos + 24);
+        const attrSize = buf.readUInt16LE(pos + 26);
+        const attrCount = buf.readUInt16LE(pos + 28);
+        const attrsOffset = pos + 16 + attrStart;
+        for (let a = 0; a < attrCount; a++) {
+          const ap = attrsOffset + a * attrSize;
+          if (ap + 20 <= pos + chunkSize) {
+            const attrNameIdx = buf.readInt32LE(ap + 4);
+            const attrName = attrNameIdx >= 0 && attrNameIdx < strings.length ? strings[attrNameIdx] : '';
+            const valType = buf[ap + 15];
+            // dataType 0x10 = TYPE_INT_DEC
+            if (attrName === 'versionCode' && valType === 0x10) {
+              buf.writeInt32LE(code, ap + 16);
+              return buf;
+            }
+          }
+        }
+      }
+    }
+    pos += chunkSize;
+  }
+
+  return buf;
+}
+
 module.exports = {
   readXmlStrings,
   replaceXmlStrings,
   prunePermissionsXml,
   pruneManifestComponents,
+  patchManifestVersionCode,
 };

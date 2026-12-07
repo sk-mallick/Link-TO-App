@@ -127,13 +127,17 @@ async function analyzeWebsite(targetUrl) {
   // 8. Security & HTTPS Audit
   const security = auditSecurity(cleanUrl, responseHeaders, html);
 
-  // 9. Recommended Android Permissions based on detected capabilities
+  // 9. Iframe Embedding Policy Audit (factual header inspection)
+  const embedding = inspectEmbeddingPolicy(responseHeaders);
+
+  // 10. Recommended Android Permissions based on detected capabilities
   const permissions = deriveRecommendedPermissions(capabilities, formsAndAuth);
 
   return {
     url: cleanUrl,
     statusCode,
     meta,
+    embedding,
     tech,
     mobile,
     pwa,
@@ -142,6 +146,33 @@ async function analyzeWebsite(targetUrl) {
     security,
     permissions,
     timestamp: new Date().toISOString(),
+  };
+}
+
+function inspectEmbeddingPolicy(headers) {
+  const xfo = (headers['x-frame-options'] || '').trim().toUpperCase();
+  const csp = headers['content-security-policy'] || '';
+  const faMatch = csp.match(/frame-ancestors\s+([^;]+)/i);
+  const frameAncestors = faMatch ? faMatch[1].trim() : '';
+
+  if (xfo === 'DENY' || xfo === 'SAMEORIGIN') {
+    return {
+      embeddable: false,
+      header: `X-Frame-Options: ${xfo}`,
+      reason: `Website sends X-Frame-Options: ${xfo}, which restricts browser iframe embedding.`,
+    };
+  }
+  if (frameAncestors && /'none'|'self'/i.test(frameAncestors)) {
+    return {
+      embeddable: false,
+      header: `CSP frame-ancestors ${frameAncestors}`,
+      reason: `Website CSP defines frame-ancestors (${frameAncestors}), blocking third-party iframe previews.`,
+    };
+  }
+  return {
+    embeddable: true,
+    header: null,
+    reason: 'No frame-blocking headers detected on the main document.',
   };
 }
 

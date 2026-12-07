@@ -1,5 +1,6 @@
 const fetch = require('node-fetch');
 const vm = require('vm');
+const { assertSafeExternalUrl } = require('./urlValidator');
 
 // In-memory cookie store per hostname { cookie: string, expiresAt: number }
 const cookieCache = new Map();
@@ -101,7 +102,8 @@ async function smartFetch(url, options = {}) {
     targetUrl = 'https://' + targetUrl;
   }
 
-  const parsed = new URL(targetUrl);
+  const parsed = await assertSafeExternalUrl(url);
+  targetUrl = parsed.href;
   const hostname = parsed.hostname;
   const ua = options.userAgent || (options.headers && options.headers['User-Agent']) || DEFAULT_UA;
 

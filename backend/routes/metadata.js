@@ -2,20 +2,23 @@ const express = require('express');
 const router = express.Router();
 const { analyzeWebsite } = require('../services/analyzer');
 const { generateCompatibilityReport } = require('../services/compatibility');
+const { assertSafeExternalUrl, createRateLimiter } = require('../utils/urlValidator');
+
+const metadataLimiter = createRateLimiter({ windowMs: 60000, max: 35 });
 
 // GET /api/metadata?url=https://example.com
-router.get('/', async (req, res) => {
+router.get('/', metadataLimiter, async (req, res) => {
   const { url } = req.query;
 
   if (!url) {
-    return res.status(400).json({ error: 'URL is required' });
+    return res.status(400).json({ error: 'Website URL is required' });
   }
 
   try {
-    const analysis = await analyzeWebsite(url);
+    const safeParsed = await assertSafeExternalUrl(url);
+    const analysis = await analyzeWebsite(safeParsed.href);
     const compatibility = generateCompatibilityReport(analysis);
 
-    // Return combined comprehensive report with backward-compatible top-level keys
     res.json({
       url: analysis.url,
       title: analysis.meta.title,
@@ -26,6 +29,7 @@ router.get('/', async (req, res) => {
       allIcons: analysis.meta.allIcons,
       themeColor: analysis.meta.themeColor,
       statusCode: analysis.statusCode,
+      embedding: analysis.embedding,
       tech: analysis.tech,
       mobile: analysis.mobile,
       pwa: analysis.pwa,
@@ -37,7 +41,8 @@ router.get('/', async (req, res) => {
     });
   } catch (err) {
     console.error('Website analysis error:', err.message);
-    res.status(500).json({ error: `Could not analyze website: ${err.message}` });
+    const isValidation = /protocol|resolve|private|Local|valid website/i.test(err.message);
+    res.status(isValidation ? 400 : 502).json({ error: err.message });
   }
 });
 

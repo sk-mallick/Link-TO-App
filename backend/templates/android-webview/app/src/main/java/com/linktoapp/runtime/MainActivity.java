@@ -45,6 +45,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -92,10 +93,16 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private ProgressBar progressBar;
     private SwipeRefreshLayout swipeRefreshLayout;
+    private LinearLayout toolbarLayout;
+    private TextView toolbarTitle;
+    private ImageButton toolbarBackBtn;
+    private ImageButton toolbarRefreshBtn;
     private RelativeLayout splashOverlay;
     private ImageView splashLogo;
     private TextView splashTitle;
     private LinearLayout offlineLayout;
+    private TextView offlineTitleView;
+    private TextView offlineMessageView;
     private Button btnRetry;
 
     private Downloads downloads;
@@ -103,32 +110,52 @@ public class MainActivity extends AppCompatActivity {
     private String cameraPhotoPath;
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
+    private long lastBackPressMs = 0L;
+    private long splashShownAtMs = 0L;
 
-    // Fullscreen video state (from web2apk)
+    // Fullscreen video state
     private View videoView;
     private WebChromeClient.CustomViewCallback videoCallback;
 
     // Runtime Configuration loaded from assets/config.json
     private String websiteUrl;
     private String appName;
-    private int themeColor = Color.parseColor("#6C63FF");
+    private int themeColor = Color.parseColor("#34D399");
+    private int statusBarColor = -1;
+    private int navigationBarColor = Color.parseColor("#0C0D10");
+    private int splashBgColor = Color.parseColor("#0C0D10");
+    private boolean splashEnabled = true;
+    private int splashDurationMs = 450;
+    private boolean showToolbar = false;
+    private boolean showStatusBar = true;
+    private boolean showNavigationBar = true;
     private boolean enablePullToRefresh = true;
     private boolean enableImmersiveMode = false;
     private boolean externalLinks = false;
     private boolean showProgressBar = true;
     private boolean enableOfflinePage = true;
+    private String offlineHeading = "No Internet Connection";
+    private String offlineDescription = "Please check your Wi-Fi or mobile data network and try again.";
+    private String offlineRetryText = "Retry Connection";
     private boolean keepScreenOn = false;
     private boolean pinchZoom = true;
     private boolean loadingColor = false;
     private boolean desktopMode = false;
     private boolean cloudflareCompat = true;
     private boolean webNotifications = true;
+    private boolean javascriptEnabled = true;
+    private boolean domStorageEnabled = true;
+    private boolean cookiesEnabled = true;
+    private boolean fileUploadEnabled = true;
+    private boolean fileDownloadEnabled = true;
+    private String cacheModeStr = "default";
+    private String backBehavior = "history_exit";
+    private String allowedDomains = "";
     private String customUserAgent = "";
     private String darkMode = "off";
     private boolean darkActive = false;
     private int orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
 
-    // Host tracking for same-site redirect handling
     private String startHost;
     private String loadedHost;
     private String failedUrl;
@@ -142,52 +169,89 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        // Bind Views
         webView = findViewById(R.id.webView);
         progressBar = findViewById(R.id.progressBar);
         swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout);
+        toolbarLayout = findViewById(R.id.toolbarLayout);
+        toolbarTitle = findViewById(R.id.toolbarTitle);
+        toolbarBackBtn = findViewById(R.id.toolbarBackBtn);
+        toolbarRefreshBtn = findViewById(R.id.toolbarRefreshBtn);
         splashOverlay = findViewById(R.id.splashOverlay);
         splashLogo = findViewById(R.id.splashLogo);
         splashTitle = findViewById(R.id.splashTitle);
         offlineLayout = findViewById(R.id.offlineLayout);
+        offlineTitleView = findViewById(R.id.offlineTitle);
+        offlineMessageView = findViewById(R.id.offlineMessage);
         btnRetry = findViewById(R.id.btnRetry);
 
-        // Apply dynamic runtime branding
-        if (splashTitle != null) {
-            splashTitle.setText(appName);
-        }
-        if (progressBar != null) {
-            progressBar.setProgressTintList(ColorStateList.valueOf(themeColor));
-            if (!showProgressBar) {
-                progressBar.setVisibility(View.GONE);
+        // Apply Toolbar
+        if (toolbarLayout != null) {
+            toolbarLayout.setVisibility(showToolbar && !enableImmersiveMode ? View.VISIBLE : View.GONE);
+            toolbarLayout.setBackgroundColor(themeColor);
+            int fgColor = Color.luminance(themeColor) > 0.55f ? Color.BLACK : Color.WHITE;
+            if (toolbarTitle != null) {
+                toolbarTitle.setText(appName);
+                toolbarTitle.setTextColor(fgColor);
+            }
+            if (toolbarBackBtn != null) {
+                toolbarBackBtn.setColorFilter(fgColor);
+                toolbarBackBtn.setOnClickListener(v -> {
+                    if (webView != null && webView.canGoBack()) webView.goBack();
+                });
+            }
+            if (toolbarRefreshBtn != null) {
+                toolbarRefreshBtn.setColorFilter(fgColor);
+                toolbarRefreshBtn.setOnClickListener(v -> {
+                    if (webView != null) webView.reload();
+                });
             }
         }
+
+        // Apply Splash customization
+        splashShownAtMs = System.currentTimeMillis();
+        if (splashOverlay != null) {
+            if (!splashEnabled) {
+                splashOverlay.setVisibility(View.GONE);
+            } else {
+                splashOverlay.setBackgroundColor(splashBgColor);
+                int splashText = Color.luminance(splashBgColor) > 0.55f ? Color.parseColor("#0C0D10") : Color.WHITE;
+                if (splashTitle != null) {
+                    splashTitle.setText(appName);
+                    splashTitle.setTextColor(splashText);
+                }
+                if (splashLogo != null) {
+                    splashLogo.setAlpha(0f);
+                    splashLogo.setScaleX(0.88f);
+                    splashLogo.setScaleY(0.88f);
+                    splashLogo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(350).start();
+                }
+            }
+        }
+
+        // Apply Offline customization
+        if (offlineTitleView != null) offlineTitleView.setText(offlineHeading);
+        if (offlineMessageView != null) offlineMessageView.setText(offlineDescription);
         if (btnRetry != null) {
+            btnRetry.setText(offlineRetryText);
             btnRetry.setBackgroundTintList(ColorStateList.valueOf(themeColor));
-            int btnTextColor = Color.luminance(themeColor) < 0.5f ? Color.WHITE : Color.BLACK;
-            btnRetry.setTextColor(btnTextColor);
+            btnRetry.setTextColor(Color.luminance(themeColor) > 0.55f ? Color.BLACK : Color.WHITE);
+        }
+
+        if (progressBar != null) {
+            progressBar.setProgressTintList(ColorStateList.valueOf(themeColor));
+            if (!showProgressBar) progressBar.setVisibility(View.GONE);
         }
 
         applyOrientationAndScreenFlags();
         setupSystemBars();
         setupKeyboardInsetsForImmersive();
 
-        // Notification Channel & Android 13+ permission
         setupNotificationChannel();
         requestAndroid13NotificationPermission();
 
-        // Splash Animation
-        if (splashLogo != null) {
-            splashLogo.setAlpha(0f);
-            splashLogo.setScaleX(0.85f);
-            splashLogo.setScaleY(0.85f);
-            splashLogo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(450).start();
-        }
-
-        // Loading color until first paint (from web2apk)
         if (loadingColor) {
-            getWindow().setBackgroundDrawable(new ColorDrawable(themeColor));
-            webView.setBackgroundColor(themeColor);
+            getWindow().setBackgroundDrawable(new ColorDrawable(splashBgColor));
+            webView.setBackgroundColor(splashBgColor);
         }
 
         configureWebView();
@@ -196,7 +260,6 @@ public class MainActivity extends AppCompatActivity {
             btnRetry.setOnClickListener(v -> retryLoading());
         }
 
-        // Pull-to-Refresh
         swipeRefreshLayout.setEnabled(enablePullToRefresh);
         swipeRefreshLayout.setColorSchemeColors(themeColor);
         swipeRefreshLayout.setOnRefreshListener(() -> {
@@ -214,7 +277,6 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // Handle deep link launch intent or default websiteUrl
         String initialUrl = resolveIntentUrl(getIntent());
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
@@ -232,51 +294,72 @@ public class MainActivity extends AppCompatActivity {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[1024];
             int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
-            }
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
             return new JSONObject(out.toString("UTF-8"));
         } catch (Exception ignored) {
             return new JSONObject();
         }
     }
 
+    private int parseHex(String hex, int fallback) {
+        if (hex == null || hex.trim().isEmpty()) return fallback;
+        try {
+            return Color.parseColor(hex.trim());
+        } catch (Exception ignored) {
+            return fallback;
+        }
+    }
+
     private void loadConfigFields(JSONObject config) {
         String cfgUrl = config.optString("url", "").trim();
-        if (!cfgUrl.isEmpty()) {
-            websiteUrl = cfgUrl;
-        } else if (!"WEBSITE_URL_PLACEHOLDER".equals(DEFAULT_WEBSITE_URL)) {
-            websiteUrl = DEFAULT_WEBSITE_URL;
-        } else {
-            websiteUrl = "https://example.com";
-        }
+        websiteUrl = !cfgUrl.isEmpty() ? cfgUrl : (!"WEBSITE_URL_PLACEHOLDER".equals(DEFAULT_WEBSITE_URL) ? DEFAULT_WEBSITE_URL : "https://example.com");
         startHost = Uri.parse(websiteUrl).getHost();
 
         String cfgName = config.optString("appName", "").trim();
         appName = cfgName.isEmpty() ? getString(R.string.app_name) : cfgName;
 
-        try {
-            String hex = config.optString("color", "").trim();
-            if (!hex.isEmpty()) {
-                themeColor = Color.parseColor(hex);
-            } else {
-                themeColor = ContextCompat.getColor(this, R.color.themeColor);
-            }
-        } catch (Exception e) {
-            themeColor = ContextCompat.getColor(this, R.color.themeColor);
-        }
+        int fallbackTheme = ContextCompat.getColor(this, R.color.themeColor);
+        themeColor = parseHex(config.optString("color", ""), fallbackTheme);
+        int defaultDarkStatus = Color.rgb(
+                (int) (Color.red(themeColor) * 0.85f),
+                (int) (Color.green(themeColor) * 0.85f),
+                (int) (Color.blue(themeColor) * 0.85f));
+        statusBarColor = parseHex(config.optString("statusBarColor", ""), defaultDarkStatus);
+        navigationBarColor = parseHex(config.optString("navigationBarColor", ""), Color.parseColor("#0C0D10"));
+        splashBgColor = parseHex(config.optString("splashColor", ""), Color.parseColor("#0C0D10"));
 
+        splashEnabled = config.optBoolean("splashEnabled", true);
+        splashDurationMs = Math.max(0, Math.min(3000, config.optInt("splashDuration", 450)));
+        showToolbar = config.optBoolean("showToolbar", false);
+        showStatusBar = config.optBoolean("showStatusBar", true);
+        showNavigationBar = config.optBoolean("showNavigationBar", true);
         enablePullToRefresh = config.optBoolean("pullToRefresh", true);
-        enableImmersiveMode = config.optBoolean("immersiveMode", false) || config.optBoolean("hideSystemBars", false);
+        enableImmersiveMode = config.optBoolean("immersiveMode", false) || config.optBoolean("fullscreen", false) || (!showStatusBar && !showNavigationBar);
         externalLinks = config.optBoolean("externalLinks", false);
         showProgressBar = config.optBoolean("progressBar", true);
         enableOfflinePage = config.optBoolean("offlinePage", true);
+
+        String oHead = config.optString("offlineHeading", "").trim();
+        if (!oHead.isEmpty()) offlineHeading = oHead;
+        String oDesc = config.optString("offlineDescription", "").trim();
+        if (!oDesc.isEmpty()) offlineDescription = oDesc;
+        String oRetry = config.optString("offlineRetryText", "").trim();
+        if (!oRetry.isEmpty()) offlineRetryText = oRetry;
+
         keepScreenOn = config.optBoolean("keepScreenOn", false);
         pinchZoom = config.optBoolean("pinchZoom", true);
         loadingColor = config.optBoolean("loadingColor", false);
         desktopMode = config.optBoolean("desktopMode", false);
         cloudflareCompat = config.optBoolean("cloudflareCompat", true);
         webNotifications = config.optBoolean("webNotifications", true);
+        javascriptEnabled = config.optBoolean("javascriptEnabled", true);
+        domStorageEnabled = config.optBoolean("domStorageEnabled", true);
+        cookiesEnabled = config.optBoolean("cookiesEnabled", true);
+        fileUploadEnabled = config.optBoolean("fileUploadEnabled", true);
+        fileDownloadEnabled = config.optBoolean("fileDownloadEnabled", true);
+        cacheModeStr = config.optString("cacheMode", "default");
+        backBehavior = config.optString("backBehavior", "history_exit");
+        allowedDomains = config.optString("allowedDomains", "").trim();
         customUserAgent = config.optString("userAgent", "").trim();
         darkMode = config.optString("darkMode", "off");
         darkActive = Build.VERSION.SDK_INT >= 33
@@ -296,9 +379,7 @@ public class MainActivity extends AppCompatActivity {
         if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
             Uri data = intent.getData();
             String scheme = data.getScheme();
-            if ("http".equals(scheme) || "https".equals(scheme)) {
-                return data.toString();
-            }
+            if ("http".equals(scheme) || "https".equals(scheme)) return data.toString();
         }
         return websiteUrl;
     }
@@ -307,16 +388,12 @@ public class MainActivity extends AppCompatActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         String target = resolveIntentUrl(intent);
-        if (webView != null && target != null && !target.equals(websiteUrl)) {
-            webView.loadUrl(target);
-        }
+        if (webView != null && target != null && !target.equals(websiteUrl)) webView.loadUrl(target);
     }
 
     private void applyOrientationAndScreenFlags() {
         setRequestedOrientation(orientation);
-        if (keepScreenOn) {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        }
+        if (keepScreenOn) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     private void setupSystemBars() {
@@ -324,14 +401,12 @@ public class MainActivity extends AppCompatActivity {
         if (!enableImmersiveMode) {
             Window window = getWindow();
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            int statusColor = Color.rgb(
-                    (int) (Color.red(themeColor) * 0.85f),
-                    (int) (Color.green(themeColor) * 0.85f),
-                    (int) (Color.blue(themeColor) * 0.85f));
-            window.setStatusBarColor(statusColor);
+            window.setStatusBarColor(statusBarColor);
+            window.setNavigationBarColor(navigationBarColor);
             WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
             if (controller != null) {
-                controller.setAppearanceLightStatusBars(Color.luminance(statusColor) > 0.55f);
+                controller.setAppearanceLightStatusBars(Color.luminance(statusBarColor) > 0.55f);
+                controller.setAppearanceLightNavigationBars(Color.luminance(navigationBarColor) > 0.55f);
             }
         }
     }
@@ -346,7 +421,10 @@ public class MainActivity extends AppCompatActivity {
                     controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
                     controller.hide(WindowInsets.Type.systemBars());
                 } else {
-                    controller.show(WindowInsets.Type.systemBars());
+                    if (showStatusBar) controller.show(WindowInsets.Type.statusBars());
+                    else controller.hide(WindowInsets.Type.statusBars());
+                    if (showNavigationBar) controller.show(WindowInsets.Type.navigationBars());
+                    else controller.hide(WindowInsets.Type.navigationBars());
                 }
             }
         } else {
@@ -390,9 +468,9 @@ public class MainActivity extends AppCompatActivity {
     @SuppressLint("SetJavaScriptEnabled")
     private void configureWebView() {
         WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
+        settings.setJavaScriptEnabled(javascriptEnabled);
+        settings.setDomStorageEnabled(domStorageEnabled);
+        settings.setDatabaseEnabled(domStorageEnabled);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setSupportZoom(pinchZoom);
@@ -400,16 +478,22 @@ public class MainActivity extends AppCompatActivity {
         settings.setDisplayZoomControls(false);
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
-        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setGeolocationEnabled(true);
+
+        if ("no_cache".equals(cacheModeStr)) {
+            settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        } else if ("cache_else_network".equals(cacheModeStr)) {
+            settings.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+        } else {
+            settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        }
 
         if (Build.VERSION.SDK_INT >= 33) {
             settings.setAlgorithmicDarkeningAllowed(darkActive);
         }
 
-        // User-Agent configuration: strip "; wv" marker (from CloudflareCompat) for OAuth/Cloudflare compatibility
         String ua = settings.getUserAgentString();
         if (cloudflareCompat && ua != null) {
             ua = ua.replace("; wv)", ")").replace(";wv)", ")").replace(" wv)", ")");
@@ -419,20 +503,18 @@ public class MainActivity extends AppCompatActivity {
                     .replace(" Mobile", "")
                     .replace("Version/4.0 ", "");
         }
-        if (!customUserAgent.isEmpty()) {
-            ua = customUserAgent;
-        }
+        if (!customUserAgent.isEmpty()) ua = customUserAgent;
         settings.setUserAgentString(ua);
 
-        // Enable 1st & 3rd-party cookies
         CookieManager cookieManager = CookieManager.getInstance();
-        cookieManager.setAcceptCookie(true);
-        cookieManager.setAcceptThirdPartyCookies(webView, true);
+        cookieManager.setAcceptCookie(cookiesEnabled);
+        cookieManager.setAcceptThirdPartyCookies(webView, cookiesEnabled);
 
-        // Native JS Bridge + Secure Downloads Handler
         webView.addJavascriptInterface(new AppNativeBridge(this), "AndroidApp");
-        downloads = new Downloads(this, webView, appName, CHANNEL_ID);
-        downloads.attach();
+        if (fileDownloadEnabled) {
+            downloads = new Downloads(this, webView, appName, CHANNEL_ID);
+            downloads.attach();
+        }
 
         webView.setWebViewClient(new CustomWebViewClient());
         webView.setWebChromeClient(new CustomWebChromeClient());
@@ -445,25 +527,30 @@ public class MainActivity extends AppCompatActivity {
         return a.equalsIgnoreCase(b) || a.endsWith("." + b) || b.endsWith("." + a);
     }
 
+    private boolean isDomainAllowed(String host) {
+        if (host == null) return false;
+        if (sameSite(host, startHost) || sameSite(host, loadedHost)) return true;
+        if (!allowedDomains.isEmpty()) {
+            for (String d : allowedDomains.split("[,\\s]+")) {
+                if (!d.isEmpty() && sameSite(host, d.trim())) return true;
+            }
+        }
+        return false;
+    }
+
     private class CustomWebViewClient extends WebViewClient {
         @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
             failedUrl = null;
-            if (showProgressBar && progressBar != null) {
-                progressBar.setVisibility(View.VISIBLE);
-            }
-            if (downloads != null) {
-                downloads.trackNames();
-            }
+            if (showProgressBar && progressBar != null) progressBar.setVisibility(View.VISIBLE);
+            if (downloads != null) downloads.trackNames();
             injectWebBridges(view);
         }
 
         @Override
         public void onPageCommitVisible(WebView view, String url) {
             if (failedUrl != null) return;
-            if (loadedHost == null && url != null) {
-                loadedHost = Uri.parse(url).getHost();
-            }
+            if (loadedHost == null && url != null) loadedHost = Uri.parse(url).getHost();
             if (loadingColor && webView != null) {
                 webView.setBackgroundColor(darkActive ? Color.BLACK : Color.WHITE);
             }
@@ -476,11 +563,12 @@ public class MainActivity extends AppCompatActivity {
             swipeRefreshLayout.setRefreshing(false);
             if (failedUrl == null) showOfflineScreen(false);
             hideSplashScreen();
-            if (downloads != null) {
-                downloads.trackNames();
+            if (downloads != null) downloads.trackNames();
+            if (showToolbar && toolbarTitle != null && view.getTitle() != null && !view.getTitle().isEmpty()) {
+                toolbarTitle.setText(view.getTitle());
             }
             injectWebBridges(view);
-            CookieManager.getInstance().flush();
+            if (cookiesEnabled) CookieManager.getInstance().flush();
         }
 
         @Override
@@ -505,56 +593,42 @@ public class MainActivity extends AppCompatActivity {
 
         private boolean handleNavigation(String url, boolean isMainFrame) {
             if (url == null) return false;
-
             if (url.startsWith("blob:") || url.startsWith("data:")) {
-                if (downloads != null) downloads.handle(url, null, null, null);
+                if (downloads != null && fileDownloadEnabled) downloads.handle(url, null, null, null);
                 return true;
             }
-
             Uri uri = Uri.parse(url);
             String scheme = uri.getScheme();
             if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                    return true;
-                } catch (Exception e) {
+                } catch (Exception ignored) {
                     Toast.makeText(MainActivity.this, "No supported app found for this action", Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            }
+            if (externalLinks && loadedHost != null && isMainFrame && !isDomainAllowed(uri.getHost())) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
                     return true;
-                }
+                } catch (ActivityNotFoundException ignored) { }
             }
-
-            if (externalLinks && loadedHost != null && isMainFrame) {
-                String host = uri.getHost();
-                if (!sameSite(host, startHost) && !sameSite(host, loadedHost)) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                        return true;
-                    } catch (ActivityNotFoundException ignored) {
-                    }
-                }
-            }
-
             return false;
         }
     }
 
     private void injectWebBridges(WebView view) {
-        if (view == null) return;
-        StringBuilder js = new StringBuilder();
-        js.append("(function(){");
-        // Never mutate anti-bot challenge frames (from shiaho777/web-to-app CloudflareCompat)
+        if (view == null || !javascriptEnabled) return;
+        StringBuilder js = new StringBuilder("(function(){");
         js.append("try{var h=(location.hostname||'').toLowerCase();");
         js.append("if(h==='challenges.cloudflare.com'||h.endsWith('.challenges.cloudflare.com')||h==='cf-turnstile.com'||h.endsWith('.cf-turnstile.com')||h==='hcaptcha.com'||h.endsWith('.hcaptcha.com')||h==='recaptcha.net'||h.endsWith('.recaptcha.net'))return;}catch(e){}");
-        // Web Share API polyfill
         js.append("if(!navigator.share && window.AndroidApp && window.AndroidApp.share){");
         js.append("navigator.share=function(d){return new Promise(function(ok,err){try{window.AndroidApp.share((d&&d.title)||'',(d&&d.text)||'',(d&&d.url)||location.href);ok();}catch(e){err(e);}});};}");
-        // Web Notification API polyfill (from WebNotificationBridge)
         if (webNotifications) {
             js.append("if(window.AndroidApp && window.AndroidApp.notify && !window.__ltaNotifBridged){window.__ltaNotifBridged=true;");
             js.append("function LtaNotif(title,opts){opts=opts||{};window.AndroidApp.notify(String(title||''),String(opts.body||''),String(opts.tag||''));this.close=function(){};}");
             js.append("LtaNotif.permission='granted';LtaNotif.requestPermission=function(cb){var r='granted';if(typeof cb==='function')cb(r);return Promise.resolve(r);};");
-            js.append("try{window.Notification=LtaNotif;}catch(e){}");
-            js.append("}");
+            js.append("try{window.Notification=LtaNotif;}catch(e){}}");
         }
         js.append("})();");
         view.evaluateJavascript(js.toString(), null);
@@ -569,13 +643,9 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
-        // Fullscreen HTML5 Video support (from web2apk)
         @Override
         public void onShowCustomView(View view, CustomViewCallback callback) {
-            if (videoView != null) {
-                callback.onCustomViewHidden();
-                return;
-            }
+            if (videoView != null) { callback.onCustomViewHidden(); return; }
             videoView = view;
             videoCallback = callback;
             ((ViewGroup) getWindow().getDecorView()).addView(view, new FrameLayout.LayoutParams(
@@ -591,35 +661,25 @@ public class MainActivity extends AppCompatActivity {
             videoView = null;
             setBarsHidden(enableImmersiveMode);
             setRequestedOrientation(orientation);
-            if (videoCallback != null) {
-                videoCallback.onCustomViewHidden();
-                videoCallback = null;
-            }
+            if (videoCallback != null) { videoCallback.onCustomViewHidden(); videoCallback = null; }
         }
 
-        // Native Multi-File + Camera Picker
         @Override
-        public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback,
-                                         FileChooserParams fileChooserParams) {
-            if (MainActivity.this.filePathCallback != null) {
-                MainActivity.this.filePathCallback.onReceiveValue(null);
+        public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+            if (!fileUploadEnabled) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                return false;
             }
+            if (MainActivity.this.filePathCallback != null) MainActivity.this.filePathCallback.onReceiveValue(null);
             MainActivity.this.filePathCallback = filePathCallback;
 
             Intent takePictureIntent = null;
             if (hasPermission(Manifest.permission.CAMERA)) {
                 takePictureIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
                 File photoFile = null;
-                try {
-                    photoFile = createImageFile();
-                } catch (IOException ignored) {
-                }
+                try { photoFile = createImageFile(); } catch (IOException ignored) { }
                 if (photoFile != null) {
-                    Uri photoURI = FileProvider.getUriForFile(
-                            MainActivity.this,
-                            getPackageName() + ".fileprovider",
-                            photoFile
-                    );
+                    Uri photoURI = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", photoFile);
                     takePictureIntent.putExtra(MediaStore.EXTRA_OUTPUT, photoURI);
                 } else {
                     takePictureIntent = null;
@@ -636,7 +696,7 @@ public class MainActivity extends AppCompatActivity {
             Intent[] intentArray = takePictureIntent != null ? new Intent[]{takePictureIntent} : new Intent[0];
             Intent chooserIntent = new Intent(Intent.ACTION_CHOOSER);
             chooserIntent.putExtra(Intent.EXTRA_INTENT, contentSelectionIntent);
-            chooserIntent.putExtra(Intent.EXTRA_TITLE, "Choose File or Snap Photo");
+            chooserIntent.putExtra(Intent.EXTRA_TITLE, "Choose File");
             chooserIntent.putExtra(Intent.EXTRA_INITIAL_INTENTS, intentArray);
 
             try {
@@ -650,17 +710,14 @@ public class MainActivity extends AppCompatActivity {
 
         @Override
         public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-            if (hasPermission(Manifest.permission.ACCESS_FINE_LOCATION) ||
-                    hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+            if (hasPermission(Manifest.permission.ACCESS_FINE_LOCATION) || hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)) {
                 callback.invoke(origin, true, false);
             } else {
                 pendingGeoCallback = callback;
                 pendingGeoOrigin = origin;
-                ActivityCompat.requestPermissions(
-                        MainActivity.this,
+                ActivityCompat.requestPermissions(MainActivity.this,
                         new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION},
-                        PERMISSION_REQUEST_CODE
-                );
+                        PERMISSION_REQUEST_CODE);
             }
         }
 
@@ -683,7 +740,6 @@ public class MainActivity extends AppCompatActivity {
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != FILE_CHOOSER_REQUEST_CODE || filePathCallback == null) return;
-
         List<Uri> results = new ArrayList<>();
         if (resultCode == Activity.RESULT_OK) {
             if (data != null && data.getClipData() != null) {
@@ -705,11 +761,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID,
-                    appName + " Notifications",
-                    NotificationManager.IMPORTANCE_HIGH
-            );
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, appName + " Notifications", NotificationManager.IMPORTANCE_HIGH);
             channel.setDescription("Alerts and updates from " + appName);
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(channel);
@@ -717,12 +769,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void requestAndroid13NotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (!hasPermission(Manifest.permission.POST_NOTIFICATIONS)) {
-                ActivityCompat.requestPermissions(this,
-                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                        PERMISSION_REQUEST_CODE + 1);
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasPermission(Manifest.permission.POST_NOTIFICATIONS)) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, PERMISSION_REQUEST_CODE + 1);
         }
     }
 
@@ -733,18 +781,14 @@ public class MainActivity extends AppCompatActivity {
                 @Override
                 public void onAvailable(@NonNull Network network) {
                     runOnUiThread(() -> {
-                        if (offlineLayout != null && offlineLayout.getVisibility() == View.VISIBLE) {
-                            retryLoading();
-                        }
+                        if (offlineLayout != null && offlineLayout.getVisibility() == View.VISIBLE) retryLoading();
                     });
                 }
 
                 @Override
                 public void onLost(@NonNull Network network) {
                     runOnUiThread(() -> {
-                        if (enableOfflinePage && (webView.getUrl() == null || webView.getUrl().isEmpty())) {
-                            showOfflineScreen(true);
-                        }
+                        if (enableOfflinePage && (webView.getUrl() == null || webView.getUrl().isEmpty())) showOfflineScreen(true);
                     });
                 }
             });
@@ -757,10 +801,9 @@ public class MainActivity extends AppCompatActivity {
         Network network = cm.getActiveNetwork();
         if (network == null) return false;
         NetworkCapabilities cap = cm.getNetworkCapabilities(network);
-        return cap != null && (
-                cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-                        || cap.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-                        || cap.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
+        return cap != null && (cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                || cap.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                || cap.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
     }
 
     private void retryLoading() {
@@ -768,11 +811,8 @@ public class MainActivity extends AppCompatActivity {
             showOfflineScreen(false);
             if (showProgressBar && progressBar != null) progressBar.setVisibility(View.VISIBLE);
             String target = failedUrl != null ? failedUrl : (webView.getUrl() != null && !webView.getUrl().isEmpty() ? null : websiteUrl);
-            if (target != null) {
-                webView.loadUrl(target);
-            } else {
-                webView.reload();
-            }
+            if (target != null) webView.loadUrl(target);
+            else webView.reload();
         } else {
             Toast.makeText(this, "Still offline. Please check connection.", Toast.LENGTH_SHORT).show();
         }
@@ -785,9 +825,12 @@ public class MainActivity extends AppCompatActivity {
 
     private void hideSplashScreen() {
         if (splashOverlay != null && splashOverlay.getVisibility() == View.VISIBLE) {
+            long elapsed = System.currentTimeMillis() - splashShownAtMs;
+            long remaining = Math.max(0L, splashDurationMs - elapsed);
             splashOverlay.animate()
                     .alpha(0f)
-                    .setDuration(350)
+                    .setStartDelay(remaining)
+                    .setDuration(300)
                     .withEndAction(() -> splashOverlay.setVisibility(View.GONE))
                     .start();
         }
@@ -820,6 +863,14 @@ public class MainActivity extends AppCompatActivity {
             webView.getWebChromeClient().onHideCustomView();
         } else if (webView != null && webView.canGoBack()) {
             webView.goBack();
+        } else if ("confirm_exit".equals(backBehavior)) {
+            long now = System.currentTimeMillis();
+            if (now - lastBackPressMs < 2000) {
+                super.onBackPressed();
+            } else {
+                lastBackPressMs = now;
+                Toast.makeText(this, "Press back again to exit", Toast.LENGTH_SHORT).show();
+            }
         } else {
             super.onBackPressed();
         }
@@ -828,9 +879,7 @@ public class MainActivity extends AppCompatActivity {
     public class AppNativeBridge {
         private final MainActivity activity;
 
-        public AppNativeBridge(MainActivity activity) {
-            this.activity = activity;
-        }
+        public AppNativeBridge(MainActivity activity) { this.activity = activity; }
 
         @JavascriptInterface
         public void share(String title, String text, String url) {
@@ -863,8 +912,7 @@ public class MainActivity extends AppCompatActivity {
                         .setContentIntent(pi)
                         .setPriority(NotificationCompat.PRIORITY_HIGH);
                 nm.notify((tag.isEmpty() ? title : tag).hashCode(), b.build());
-            } catch (Exception ignored) {
-            }
+            } catch (Exception ignored) { }
         }
 
         @JavascriptInterface
@@ -873,8 +921,6 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public String getAppVersion() {
-            return "2.0";
-        }
+        public String getAppVersion() { return "2.1"; }
     }
 }

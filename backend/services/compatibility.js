@@ -1,174 +1,255 @@
 /**
- * Smart Compatibility & Decision Engine
- * Evaluates website analysis and produces a 5-tier classification matrix.
+ * Website-to-APK Diagnostic & Compatibility Engine
+ * Evaluates inspected website signals into 11 transparent diagnostic categories.
  */
 function generateCompatibilityReport(analysis) {
-  const { mobile, pwa, capabilities, formsAndAuth, security, tech } = analysis;
+  const {
+    url = '',
+    statusCode = 200,
+    meta = {},
+    embedding = {},
+    mobile = {},
+    pwa = {},
+    capabilities = {},
+    formsAndAuth = {},
+    security = {},
+  } = analysis || {};
 
-  const fullySupported = [];
+  const checks = [];
+
+  // 1. HTTPS Security
+  checks.push({
+    id: 'https_security',
+    category: 'HTTPS Security',
+    status: security.isHttps ? 'Passed' : 'Warning',
+    verificationScope: 'automated',
+    evidence: security.isHttps
+      ? `TLS active${security.hsts ? ' with HSTS header' : ''}`
+      : 'Plain HTTP origin detected (usesCleartextTraffic enabled)',
+    explanation: security.isHttps
+      ? 'Traffic is encrypted over HTTPS, which meets modern Android WebView security defaults.'
+      : 'The website URL uses unencrypted HTTP instead of HTTPS. Sensitive login or form data could be intercepted.',
+    recommendation: security.isHttps
+      ? 'Keep TLS certificates renewed and avoid mixed HTTP subresources.'
+      : 'Serve the site over HTTPS to satisfy Play Store requirements and unlock camera/geolocation APIs.',
+  });
+
+  // 2. Mobile Responsiveness
+  const hasViewport = Boolean(mobile.hasViewportMeta);
+  const mobileScore = typeof mobile.score === 'number' ? mobile.score : 80;
+  checks.push({
+    id: 'mobile_responsiveness',
+    category: 'Mobile Responsiveness',
+    status: mobile.isResponsive ? 'Passed' : hasViewport ? 'Warning' : 'Failed',
+    verificationScope: 'automated',
+    evidence: mobile.summary || `Responsive score ${mobileScore}/100`,
+    explanation: mobile.isResponsive
+      ? 'Responsive viewport configuration detected on the document.'
+      : hasViewport
+        ? 'Viewport tag is present, but mobile layout heuristics detected potential scaling issues.'
+        : 'Missing <meta name="viewport"> tag. Pages may render zoomed-out as desktop layouts on phones.',
+    recommendation: mobile.isResponsive
+      ? 'Verify sticky toolbars and input zoom behavior inside the live phone preview.'
+      : 'Add <meta name="viewport" content="width=device-width, initial-scale=1"> to your HTML head.',
+  });
+
+  // 3. Website Availability
+  const available = statusCode >= 200 && statusCode < 400;
+  checks.push({
+    id: 'website_availability',
+    category: 'Website Availability',
+    status: available ? 'Passed' : statusCode === 403 || statusCode === 429 ? 'Warning' : 'Failed',
+    verificationScope: 'automated',
+    evidence: `HTTP ${statusCode} from server analysis fetch`,
+    explanation: available
+      ? `The server responded with HTTP ${statusCode} during automated inspection.`
+      : `The initial document request returned HTTP ${statusCode}, which may indicate access restrictions or downtime.`,
+    recommendation: available
+      ? 'Ensure public landing routes remain accessible without blocking mobile User-Agents.'
+      : 'Verify the URL is publicly reachable and does not reject mobile WebView traffic.',
+  });
+
+  // 4. Web App Manifest
+  checks.push({
+    id: 'web_app_manifest',
+    category: 'Web App Manifest',
+    status: pwa.hasManifest ? 'Passed' : 'Warning',
+    verificationScope: 'automated',
+    evidence: pwa.hasManifest
+      ? `Manifest found (${pwa.manifestDetails?.name || 'valid JSON'})`
+      : 'No <link rel="manifest"> detected',
+    explanation: pwa.hasManifest
+      ? 'A Web App Manifest was discovered and used to enrich branding metadata.'
+      : 'No manifest file was detected; LinkToApp used standard HTML title and meta tags instead.',
+    recommendation: pwa.hasManifest
+      ? 'Confirm display mode and icons in the Appearance step.'
+      : 'Adding a manifest.json with 512x512 icons improves automatic brand extraction.',
+  });
+
+  // 5. Website Icon
+  const hasExtractedIcon = Boolean(meta.iconBase64 || meta.favicon);
+  checks.push({
+    id: 'website_icon',
+    category: 'Website Icon',
+    status: hasExtractedIcon ? 'Passed' : 'Warning',
+    verificationScope: 'automated',
+    evidence: hasExtractedIcon
+      ? `Extracted ${meta.iconBase64 ? 'embedded raster image' : 'icon URL'}`
+      : 'No icon image could be fetched',
+    explanation: hasExtractedIcon
+      ? 'A website icon was retrieved and is ready for Android mipmap launcher scaling.'
+      : 'No reachable icon was found; a generated monogram icon will be used unless you upload one.',
+    recommendation: hasExtractedIcon
+      ? 'Use the Icon Editor to adjust crop zoom, shape, or background fill if needed.'
+      : 'Upload a square 512x512 PNG or WebP icon in the Appearance step for crisp launcher branding.',
+  });
+
+  // 6. WebView Compatibility Indicators
+  const socialWarning = Boolean(formsAndAuth.socialAuth?.google || formsAndAuth.socialAuth?.apple);
+  checks.push({
+    id: 'webview_compatibility',
+    category: 'WebView Compatibility',
+    status: socialWarning ? 'Warning' : 'Not Tested',
+    verificationScope: 'requires_device_testing',
+    evidence: socialWarning
+      ? 'Google/Apple OAuth pattern detected in markup'
+      : 'Static DOM check complete; live JS/session execution requires on-device test',
+    explanation: socialWarning
+      ? 'Embedded OAuth providers (such as Google Sign-In) often block standard WebView agents unless Custom Tabs or stripped UA rules apply.'
+      : 'Static HTML inspection cannot execute multi-step client hydration, checkout flows, or third-party scripts.',
+    recommendation: socialWarning
+      ? 'Keep Cloudflare / OAuth User-Agent compatibility enabled and test sign-in directly on an Android device.'
+      : 'Install the built APK on an Android device to verify login, SPA routing, and keyboard resize behavior.',
+  });
+
+  // 7. Storage Requirements
+  checks.push({
+    id: 'storage_requirements',
+    category: 'Storage Requirements',
+    status: pwa.hasServiceWorker ? 'Passed' : 'Not Tested',
+    verificationScope: pwa.hasServiceWorker ? 'automated' : 'requires_device_testing',
+    evidence: pwa.hasServiceWorker
+      ? 'Service Worker registration detected + DOM Storage/Cookies supported'
+      : 'DOM Storage, Cookies & HTTP Cache enabled in APK config (runtime usage unverified)',
+    explanation: pwa.hasServiceWorker
+      ? 'The site registers a Service Worker alongside standard browser storage APIs.'
+      : 'The generated Android WebView supports localStorage, IndexedDB, and cookies, but actual quota usage depends on runtime scripts.',
+    recommendation: 'Verify login session persistence and offline caching under Settings -> WebView -> Cache & Storage.',
+  });
+
+  // 8. External Navigation
+  const extCount = formsAndAuth.externalDomainsCount || 0;
+  checks.push({
+    id: 'external_navigation',
+    category: 'External Navigation',
+    status: extCount > 0 ? 'Warning' : 'Passed',
+    verificationScope: 'automated',
+    evidence: extCount > 0
+      ? `${extCount} third-party domain link(s) detected (${(formsAndAuth.sampleExternalDomains || []).slice(0, 3).join(', ')})`
+      : 'No external third-party outbound links detected on entry page',
+    explanation: extCount > 0
+      ? 'Links pointing outside the primary domain were detected in the page HTML.'
+      : 'Navigation on the scanned document stays within the primary origin.',
+    recommendation: extCount > 0
+      ? 'Review "Open External Links in Browser" and "Allowed Navigation Domains" in Settings -> WebView & Advanced.'
+      : 'Configure Allowed Domains in Settings if your login flow redirects to an auth subdomain.',
+  });
+
+  // 9. Media Requirements
+  const needsMedia = Boolean(capabilities.camera || capabilities.microphone || capabilities.location);
+  checks.push({
+    id: 'media_requirements',
+    category: 'Media & Sensor Requirements',
+    status: needsMedia ? 'Warning' : 'Not Tested',
+    verificationScope: 'requires_device_testing',
+    evidence: needsMedia
+      ? [capabilities.camera && 'Camera', capabilities.microphone && 'Microphone', capabilities.location && 'GPS'].filter(Boolean).join(', ') + ' API references detected'
+      : 'No explicit camera/mic/GPS API markers in initial HTML; video playback untested on device',
+    explanation: needsMedia
+      ? 'References to hardware sensors or media capture were found in the HTML payload.'
+      : 'HTML5 video, WebRTC, and runtime permission prompts depend on user actions inside the Android WebView.',
+    recommendation: needsMedia
+      ? 'Ensure matching permissions are enabled in Settings -> Permissions and test prompts on Android 13/14.'
+      : 'Leave unused hardware permissions disabled unless your app explicitly invokes them.',
+  });
+
+  // 10. File Upload & Download Requirements
+  const hasFiles = Boolean(capabilities.fileUpload || capabilities.fileDownload);
+  checks.push({
+    id: 'file_transfer',
+    category: 'File Upload & Download',
+    status: hasFiles ? 'Passed' : 'Not Tested',
+    verificationScope: hasFiles ? 'automated' : 'requires_device_testing',
+    evidence: hasFiles
+      ? `${capabilities.fileUpload ? 'File input' : ''}${capabilities.fileUpload && capabilities.fileDownload ? ' & ' : ''}${capabilities.fileDownload ? `${capabilities.downloadCount || 1} download link(s)` : ''} found`
+      : 'No file inputs or download links found on entry page',
+    explanation: hasFiles
+      ? 'File inputs or downloadable asset links were detected and map to the APK WebChromeClient and DownloadManager handlers.'
+      : 'Runtime file pickers or blob downloads triggered after sign-in cannot be observed from the landing HTML alone.',
+    recommendation: 'Toggle File Upload / File Download handlers under Settings -> WebView to match your app requirements.',
+  });
+
+  // 11. Preview Embedding Support
+  const embedAllowed = embedding.embeddable !== false;
+  checks.push({
+    id: 'preview_embedding',
+    category: 'Preview Embedding Support',
+    status: embedAllowed ? 'Passed' : 'Warning',
+    verificationScope: 'automated',
+    evidence: embedAllowed
+      ? 'No X-Frame-Options or restrictive CSP frame-ancestors header found'
+      : (embedding.header || 'Frame embedding restricted by remote security policy'),
+    explanation: embedAllowed
+      ? 'The live browser preview iframe can render this origin without header-level frame restrictions.'
+      : `${embedding.reason || 'Security headers restrict browser iframe embedding.'} Note: this restriction applies only to browser iframes — the compiled Android WebView APK loads the site directly.`,
+    recommendation: embedAllowed
+      ? 'Inspect visual layout across Portrait, Landscape, and Dark modes in the right-hand preview.'
+      : 'Use "Open Website" in the preview pane to inspect the site directly; compiled APK builds are unaffected.',
+  });
+
+  const summary = {
+    total: checks.length,
+    passed: checks.filter((c) => c.status === 'Passed').length,
+    warning: checks.filter((c) => c.status === 'Warning').length,
+    failed: checks.filter((c) => c.status === 'Failed').length,
+    notTested: checks.filter((c) => c.status === 'Not Tested').length,
+  };
+
+  // Derive legacy classification arrays succinctly for backwards compatibility
+  const fullySupported = checks.filter((c) => c.status === 'Passed').map((c) => ({
+    feature: c.category,
+    status: c.status,
+    detail: c.explanation,
+  }));
   const nativeIntegrated = [];
-  const requiresConfig = [];
-  const partiallySupported = [];
-  const unsupported = [];
-
-  // 1. Fully Supported Features
-  fullySupported.push({
-    feature: 'Mobile Viewport & Layout',
-    status: mobile.isResponsive ? 'Optimal' : 'Standard Web View',
-    detail: mobile.summary,
-    icon: 'layout',
-  });
-
-  fullySupported.push({
-    feature: 'Web Storage & Session Persistence',
-    status: 'Enabled',
-    detail: 'LocalStorage, IndexedDB, Cookies, and Cache Storage enabled in WebView.',
-    icon: 'database',
-  });
-
-  fullySupported.push({
-    feature: 'Hardware Accelerated Graphics',
-    status: 'Enabled',
-    detail: 'CSS3 animations, WebGL, and canvas 2D acceleration natively supported.',
-    icon: 'cpu',
-  });
-
-  if (security.isHttps) {
-    fullySupported.push({
-      feature: 'Encrypted Transport (HTTPS)',
-      status: 'Secure',
-      detail: 'End-to-end TLS encryption with modern cipher suites.',
-      icon: 'shield-check',
-    });
-  }
-
-  // 2. Supported with Native Integration
-  if (capabilities.fileUpload || capabilities.camera) {
-    nativeIntegrated.push({
-      feature: 'Native Camera & File Picker',
-      status: 'Native Handled',
-      detail: 'WebView file picker intercepted via WebChromeClient. Supports direct camera snap and Android gallery picking.',
-      icon: 'camera',
-    });
-  }
-
-  if (capabilities.fileDownload) {
-    nativeIntegrated.push({
-      feature: 'Android Download Manager',
-      status: 'Native Handled',
-      detail: 'Intercepts file downloads (.pdf, .zip, .apk, etc.) into Android system DownloadManager with status notifications.',
-      icon: 'download',
-    });
-  }
-
-  if (capabilities.location) {
-    nativeIntegrated.push({
-      feature: 'GPS / Geolocation Bridge',
-      status: 'Native Handled',
-      detail: 'Bridges navigator.geolocation into Android runtime ACCESS_FINE_LOCATION and ACCESS_COARSE_LOCATION.',
-      icon: 'map-pin',
-    });
-  }
-
-  // Always integrated native features in our upgraded shell:
-  nativeIntegrated.push({
-    feature: 'Pull-To-Refresh & Offline Screen',
-    status: 'Native Handled',
-    detail: 'Android SwipeRefreshLayout with real-time connectivity listener and retry fallback.',
-    icon: 'refresh-cw',
-  });
-
-  nativeIntegrated.push({
-    feature: 'Android Home Screen Widget',
-    status: 'Native Handled',
-    detail: 'Native AppWidgetProvider displaying app quick launcher, title, and last synced status.',
-    icon: 'grid',
-  });
-
-  nativeIntegrated.push({
-    feature: 'Native Share Sheet & Intent Links',
-    status: 'Native Handled',
-    detail: 'Deep links for tel:, mailto:, sms:, and whatsapp: handled via native Android intents.',
-    icon: 'share-2',
-  });
-
-  // 3. Requires Additional Configuration
-  if (capabilities.notifications) {
-    requiresConfig.push({
-      feature: 'Firebase Push Notifications (FCM)',
-      status: 'Requires Setup',
-      requirement: 'Firebase Project & google-services.json',
-      detail: 'Local notifications and web alert channels are configured natively. Remote background push requires linking your Firebase Console account and placing google-services.json.',
-      icon: 'bell',
-    });
-  } else {
-    requiresConfig.push({
-      feature: 'Push Notifications',
-      status: 'Optional Configuration',
-      requirement: 'Firebase Cloud Messaging credentials',
-      detail: 'Notification channels are built into the APK. To trigger push from your server, configure FCM server keys.',
-      icon: 'bell',
-    });
-  }
-
-  if (formsAndAuth.socialAuth.google || formsAndAuth.socialAuth.apple) {
-    requiresConfig.push({
-      feature: 'OAuth Social Logins (Google / Apple)',
-      status: 'Requires Setup',
-      requirement: 'Deep Linking & SHA-256 Fingerprint',
-      detail: 'Google Sign-In restricts WebView user-agents for security. To support one-tap Google auth, configure Android Asset Links (assetlinks.json) or custom URI redirects.',
-      icon: 'key',
-    });
-  }
-
-  requiresConfig.push({
-    feature: 'Production Release Signing',
-    status: 'Configurable',
-    requirement: 'Keystore (.jks / .keystore)',
-    detail: 'Debug builds are pre-signed with Android debug key. For Google Play Console distribution, generate or provide a production Keystore.',
-    icon: 'lock',
-  });
-
-  // 4. Partially Supported
-  partiallySupported.push({
-    feature: 'Background Media Audio',
-    status: 'Foreground Only',
-    detail: 'Audio/video plays smoothly while app is visible. Background playback when screen is locked requires an Android Foreground Service.',
-    icon: 'volume-2',
-  });
-
-  if (!pwa.hasServiceWorker) {
-    partiallySupported.push({
-      feature: 'Full Offline Browsing',
-      status: 'Cache Only',
-      detail: 'Static HTTP cache is enabled in WebView, but dynamic offline browsing requires a Service Worker on your website.',
-      icon: 'wifi-off',
-    });
-  }
-
-  // 5. Not Technically Supported (with clear rationale)
-  unsupported.push({
-    feature: 'Direct WebUSB & Serial Hardware',
-    status: 'Not Supported in WebView',
-    detail: 'Android WebView sandbox intentionally restricts raw USB and serial bus access. Requires a custom native C++ JNI bridge.',
-    icon: 'x-circle',
-  });
-
-  unsupported.push({
-    feature: 'Direct WebBluetooth API',
-    status: 'Not Supported in WebView',
-    detail: 'WebBluetooth is disabled by Chromium within Android WebViews for device security.',
-    icon: 'x-circle',
-  });
+  const requiresConfig = checks.filter((c) => c.status === 'Warning').map((c) => ({
+    feature: c.category,
+    status: c.status,
+    requirement: c.evidence,
+    detail: c.recommendation,
+  }));
+  const partiallySupported = checks.filter((c) => c.status === 'Not Tested').map((c) => ({
+    feature: c.category,
+    status: c.status,
+    detail: c.explanation,
+  }));
+  const unsupported = checks.filter((c) => c.status === 'Failed').map((c) => ({
+    feature: c.category,
+    status: c.status,
+    detail: c.explanation,
+  }));
 
   return {
+    url,
+    checks,
+    summary,
+    overallScore: mobileScore,
+    overallGrade: mobile.grade || (mobileScore >= 85 ? 'A' : mobileScore >= 70 ? 'B' : 'C'),
     fullySupported,
     nativeIntegrated,
     requiresConfig,
     partiallySupported,
     unsupported,
-    overallScore: mobile.score,
-    overallGrade: mobile.grade,
   };
 }
 

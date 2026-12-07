@@ -9,15 +9,22 @@ const SIG_EOCD = 0x06054b50;
  * Generates multi-density launcher PNG icons (48..192px) cleanly.
  * If no iconBuffer is given, renders a crisp rounded-square gradient monogram SVG -> PNG.
  */
-async function renderLauncherIcons(iconBuffer, iconPaths, fallbackOptions = {}) {
+async function renderLauncherIcons(iconBuffer, iconPaths, options = {}) {
+  const {
+    appName = 'A',
+    themeColor = '#34D399',
+    iconBgColor = null,
+    iconShape = 'rounded',
+  } = options;
+
   let source = iconBuffer;
   if (!source) {
-    const appName = fallbackOptions.appName || 'A';
-    const color = fallbackOptions.themeColor || '#6C63FF';
     const letter = (appName.trim()[0] || 'A').toUpperCase();
+    const bg = iconBgColor || themeColor || '#34D399';
+    const rx = iconShape === 'square' ? 64 : iconShape === 'adaptive' ? 256 : 112;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-      <rect width="512" height="512" rx="112" fill="${color}"/>
-      <text x="256" y="290" font-family="Arial, sans-serif" font-size="260" font-weight="bold" fill="#FFFFFF" text-anchor="middle">${letter}</text>
+      <rect width="512" height="512" rx="${rx}" fill="${bg}"/>
+      <text x="256" y="295" font-family="Arial, sans-serif" font-size="256" font-weight="bold" fill="#FFFFFF" text-anchor="middle">${letter}</text>
     </svg>`;
     source = Buffer.from(svg);
   }
@@ -41,20 +48,48 @@ async function renderLauncherIcons(iconBuffer, iconPaths, fallbackOptions = {}) 
     }
 
     try {
-      results[zipPath] = await sharp(source)
-        .resize(targetPx, targetPx, {
+      const innerPx = iconBgColor ? Math.round(targetPx * 0.78) : targetPx;
+      const fgPng = await sharp(source)
+        .resize(innerPx, innerPx, {
           fit: 'contain',
-          background: { r: 255, g: 255, b: 255, alpha: 0 },
+          background: { r: 0, g: 0, b: 0, alpha: 0 },
         })
         .png()
         .toBuffer();
+
+      const rx = iconShape === 'square'
+        ? Math.round(targetPx * 0.12)
+        : iconShape === 'adaptive'
+          ? Math.round(targetPx * 0.5)
+          : Math.round(targetPx * 0.22);
+
+      const bgFill = iconBgColor || 'transparent';
+      const frameSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${targetPx}" height="${targetPx}">
+        ${iconBgColor ? `<rect width="${targetPx}" height="${targetPx}" rx="${rx}" fill="${bgFill}"/>` : ''}
+      </svg>`;
+
+      if (iconBgColor || iconShape !== 'square') {
+        const maskSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${targetPx}" height="${targetPx}">
+          <rect width="${targetPx}" height="${targetPx}" rx="${rx}" fill="#ffffff"/>
+        </svg>`;
+        const base = iconBgColor
+          ? await sharp(Buffer.from(frameSvg))
+              .composite([{ input: fgPng, gravity: 'center' }])
+              .png()
+              .toBuffer()
+          : fgPng;
+        results[zipPath] = await sharp(base)
+          .composite([{ input: Buffer.from(maskSvg), blend: 'dest-in' }])
+          .png()
+          .toBuffer();
+      } else {
+        results[zipPath] = fgPng;
+      }
     } catch {
-      // Fallback monogram if iconBuffer was corrupt or an unsupported format (e.g. odd ICO)
-      const appName = fallbackOptions.appName || 'A';
-      const color = fallbackOptions.themeColor || '#6C63FF';
       const letter = (appName.trim()[0] || 'A').toUpperCase();
+      const bg = iconBgColor || themeColor || '#34D399';
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${targetPx}" height="${targetPx}" viewBox="0 0 100 100">
-        <rect width="100" height="100" rx="22" fill="${color}"/>
+        <rect width="100" height="100" rx="22" fill="${bg}"/>
         <text x="50" y="64" font-family="Arial, sans-serif" font-size="52" font-weight="bold" fill="#FFFFFF" text-anchor="middle">${letter}</text>
       </svg>`;
       results[zipPath] = await sharp(Buffer.from(svg)).png().toBuffer();

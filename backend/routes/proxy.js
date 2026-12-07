@@ -1,31 +1,42 @@
 const express = require('express');
 const router = express.Router();
 const { smartFetch } = require('../utils/smartFetcher');
+const { assertSafeExternalUrl, createRateLimiter } = require('../utils/urlValidator');
+
+const proxyLimiter = createRateLimiter({ windowMs: 60000, max: 180 });
 
 const HEADERS_TO_OMIT = [
-  'x-frame-options',
-  'content-security-policy',
-  'content-security-policy-report-only',
   'set-cookie',
-  'x-xss-protection',
-  'cross-origin-opener-policy',
-  'cross-origin-embedder-policy',
   'content-encoding',
   'content-length',
   'transfer-encoding',
 ];
 
+function isEmbeddingBlocked(headers) {
+  const xfo = (headers.get('x-frame-options') || '').trim().toUpperCase();
+  if (xfo === 'DENY' || xfo === 'SAMEORIGIN') {
+    return `X-Frame-Options: ${xfo}`;
+  }
+  const csp = headers.get('content-security-policy') || '';
+  const faMatch = csp.match(/frame-ancestors\s+([^;]+)/i);
+  if (faMatch && /'none'|'self'/i.test(faMatch[1])) {
+    return `CSP frame-ancestors ${faMatch[1].trim()}`;
+  }
+  return null;
+}
+
 /**
  * Subresource proxy for scripts, stylesheets, fonts, images, and API calls
  * ALL /api/proxy/p/:host/*
  */
-router.all('/p/:host/*', async (req, res) => {
+router.all('/p/:host/*', proxyLimiter, async (req, res) => {
   const host = req.params.host;
   const pathPart = req.params[0] || '';
   const queryString = req.url.includes('?') ? req.url.substring(req.url.indexOf('?')) : '';
   const assetUrl = `https://${host}/${pathPart}${queryString}`;
 
   try {
+    await assertSafeExternalUrl(assetUrl);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
 
@@ -74,25 +85,18 @@ router.all('/p/:host/*', async (req, res) => {
  * Main webpage proxy for mobile preview iframe
  * GET /api/proxy?url=https://example.com
  */
-router.get('/', async (req, res) => {
+router.get('/', proxyLimiter, async (req, res) => {
   const { url } = req.query;
   if (!url) return res.status(400).send('URL required');
 
-  let targetUrl = url.trim();
-  if (!/^https?:\/\//i.test(targetUrl)) {
-    targetUrl = 'https://' + targetUrl;
-  }
-
   let parsed;
   try {
-    parsed = new URL(targetUrl);
-    if (!['http:', 'https:'].includes(parsed.protocol)) {
-      return res.status(400).send('Invalid URL protocol');
-    }
-  } catch {
-    return res.status(400).send('Malformed URL');
+    parsed = await assertSafeExternalUrl(url);
+  } catch (err) {
+    return res.status(400).send(err.message);
   }
 
+  const targetUrl = parsed.href;
   const host = parsed.hostname;
   const targetRoute = (parsed.pathname || '/') + (parsed.search || '') + (parsed.hash || '');
 
@@ -109,10 +113,21 @@ router.get('/', async (req, res) => {
     });
     clearTimeout(timeout);
 
+    // Respect security headers: never bypass explicit X-Frame-Options / frame-ancestors restrictions
+    const blockedHeader = isEmbeddingBlocked(response.headers);
+    if (blockedHeader) {
+      return res.status(403).set('X-LTA-Embed-Restricted', blockedHeader).json({
+        restricted: true,
+        reason: blockedHeader,
+        url: targetUrl,
+      });
+    }
+
     const contentType = response.headers.get('content-type') || '';
 
     for (const [key, val] of response.headers.entries()) {
-      if (!HEADERS_TO_OMIT.includes(key.toLowerCase())) {
+      const k = key.toLowerCase();
+      if (!HEADERS_TO_OMIT.includes(k) && k !== 'content-security-policy' && k !== 'x-frame-options') {
         res.setHeader(key, val);
       }
     }

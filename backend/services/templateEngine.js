@@ -1,31 +1,28 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const fetch = require('node-fetch');
 const sharp = require('sharp');
 const { smartFetch } = require('../utils/smartFetcher');
+const { assertSafeExternalUrl } = require('../utils/urlValidator');
 
 const TEMPLATE_DIR = path.join(__dirname, '../templates/android-webview');
 const BUILD_DIR = path.join(os.tmpdir(), 'lta-builds');
 
 /**
- * Validate URL is reachable
+ * Validate URL is safe and reachable
  */
 async function validateUrl(url) {
   if (!url) throw new Error('URL is required');
   let target = url.trim();
   if (!/^https?:\/\//i.test(target)) target = 'https://' + target;
+  await assertSafeExternalUrl(target);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
-    const res = await fetch(target, {
+    const res = await smartFetch(target, {
       method: 'HEAD',
       signal: controller.signal,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
-      },
-      redirect: 'follow',
     });
     clearTimeout(timeout);
     if (!res.ok && res.status !== 405 && res.status !== 403) {
@@ -34,7 +31,7 @@ async function validateUrl(url) {
   } catch (err) {
     clearTimeout(timeout);
     if (err.name === 'AbortError') throw new Error('Site is unreachable (timed out after 10s)');
-    if (err.message.includes('Site returned')) throw err;
+    if (err.message.includes('Site returned') || err.message.includes('Blocked unsafe')) throw err;
   }
 }
 
@@ -54,6 +51,7 @@ async function downloadIcon(iconUrl) {
   }
 
   try {
+    await assertSafeExternalUrl(iconUrl);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     const res = await smartFetch(iconUrl, {
@@ -113,8 +111,28 @@ async function applyConfig(buildDir, config) {
     pinchZoom = true,
     loadingColor = false,
     desktopMode = false,
+    javascriptEnabled = true,
+    domStorageEnabled = true,
+    cookiesEnabled = true,
+    fileUploadEnabled = true,
+    fileDownloadEnabled = true,
+    cacheMode = 'default',
     userAgent = '',
     versionName = '1.0.0',
+    versionCode = 1,
+    statusBarColor = '',
+    navigationBarColor = '#0C0D10',
+    showToolbar = false,
+    showStatusBar = true,
+    showNavigationBar = true,
+    splashEnabled = true,
+    splashColor = '#0C0D10',
+    splashDuration = 450,
+    offlineHeading = '',
+    offlineDescription = '',
+    offlineRetryText = '',
+    backBehavior = 'history_exit',
+    allowedDomains = '',
     cloudflareCompat = true,
     webNotifications = true,
     deepLinkHostOverride = null,
@@ -155,22 +173,42 @@ async function applyConfig(buildDir, config) {
   // 4. assets/config.json runtime contract (used by both Gradle and Instant Binary Engine)
   const assetsDir = path.join(buildDir, 'app/src/main/assets');
   fs.mkdirSync(assetsDir, { recursive: true });
+  const safeVc = Math.max(1, Math.min(2100000000, parseInt(versionCode, 10) || 1));
   const configJson = {
     url: safeUrl,
     appName: safeAppName,
     color: safeColor,
+    statusBarColor: /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test((statusBarColor || '').trim()) ? statusBarColor.trim() : '',
+    navigationBarColor: sanitizeHexColor(navigationBarColor || '#0C0D10'),
+    showToolbar: !!showToolbar,
+    showStatusBar: showStatusBar !== false,
+    showNavigationBar: showNavigationBar !== false,
+    splashEnabled: splashEnabled !== false,
+    splashColor: sanitizeHexColor(splashColor || '#0C0D10'),
+    splashDuration: Math.max(0, Math.min(3000, parseInt(splashDuration, 10) || 450)),
     pullToRefresh: !!enablePullToRefresh,
     immersiveMode: !!enableImmersiveMode,
     fullscreen: !!enableImmersiveMode,
     orientation,
     darkMode,
+    backBehavior: backBehavior || 'history_exit',
     externalLinks: !!externalLinks,
+    allowedDomains: (allowedDomains || '').trim(),
     progressBar: !!progressBar,
     offlinePage: !!offlinePage,
+    offlineHeading: (offlineHeading || '').trim(),
+    offlineDescription: (offlineDescription || '').trim(),
+    offlineRetryText: (offlineRetryText || '').trim(),
     keepScreenOn: !!keepScreenOn,
     pinchZoom: !!pinchZoom,
     loadingColor: !!loadingColor,
     desktopMode: !!desktopMode,
+    javascriptEnabled: javascriptEnabled !== false,
+    domStorageEnabled: domStorageEnabled !== false,
+    cookiesEnabled: cookiesEnabled !== false,
+    fileUploadEnabled: fileUploadEnabled !== false,
+    fileDownloadEnabled: fileDownloadEnabled !== false,
+    cacheMode: cacheMode || 'default',
     userAgent: (userAgent || '').trim(),
     deepLinkHost: enableDeepLinking ? hostDomain : '',
     cloudflareCompat: !!cloudflareCompat,
@@ -184,6 +222,9 @@ async function applyConfig(buildDir, config) {
   const gradleRepl = { 'PACKAGE_NAME_PLACEHOLDER': safePkg };
   if (versionName && versionName !== '1.0.0-lta') {
     gradleRepl['versionName "1.0.0-lta"'] = `versionName "${versionName.replace(/"/g, '')}"`;
+  }
+  if (safeVc > 1) {
+    gradleRepl['versionCode 1'] = `versionCode ${safeVc}`;
   }
   replaceInFile(gradlePath, gradleRepl);
 

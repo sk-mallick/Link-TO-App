@@ -9,48 +9,96 @@
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#0A0A10">
+        android:background="#0C0D10">
+
+        <!-- Optional Native Top Toolbar -->
+        <LinearLayout
+            android:id="@+id/toolbarLayout"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_alignParentTop="true"
+            android:background="@color/themeColor"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:elevation="4dp"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/toolbarBackBtn"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:src="@android:drawable/ic_media_previous"
+                android:contentDescription="Back" />
+
+            <TextView
+                android:id="@+id/toolbarTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/toolbarRefreshBtn"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:src="@android:drawable/ic_popup_sync"
+                android:contentDescription="Refresh" />
+        </LinearLayout>
 
         <!-- Main WebView -->
         <WebView
             android:id="@+id/webView"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#000000" />
+            android:layout_below="@id/toolbarLayout"
+            android:background="#0C0D10" />
 
         <!-- Offline / No Connection Layout -->
         <LinearLayout
             android:id="@+id/offlineLayout"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:layout_below="@id/toolbarLayout"
             android:orientation="vertical"
             android:gravity="center"
             android:padding="32dp"
-            android:background="#0D0D14"
+            android:background="#0C0D10"
             android:visibility="gone">
 
             <ImageView
-                android:layout_width="80dp"
-                android:layout_height="80dp"
-                android:src="@android:drawable/stat_notify_error"
-                android:alpha="0.8"
-                android:contentDescription="No Connection" />
+                android:id="@+id/offlineIcon"
+                android:layout_width="72dp"
+                android:layout_height="72dp"
+                android:src="@mipmap/ic_launcher"
+                android:contentDescription="Offline Logo" />
 
             <TextView
+                android:id="@+id/offlineTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
                 android:text="No Internet Connection"
-                android:textColor="#FFFFFF"
+                android:textColor="#F4F4F5"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/offlineMessage"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="Please check your Wi-Fi or mobile data network and try again."
-                android:textColor="#9E9EB2"
+                android:textColor="#9298A5"
                 android:textSize="14sp"
                 android:gravity="center" />
 
@@ -71,7 +119,7 @@
             android:id="@+id/splashOverlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#050508"
+            android:background="#0C0D10"
             android:elevation="20dp">
 
             <LinearLayout
@@ -83,8 +131,8 @@
 
                 <ImageView
                     android:id="@+id/splashLogo"
-                    android:layout_width="120dp"
-                    android:layout_height="120dp"
+                    android:layout_width="112dp"
+                    android:layout_height="112dp"
                     android:src="@mipmap/ic_launcher"
                     android:contentDescription="App Logo" />
 
@@ -92,9 +140,9 @@
                     android:id="@+id/splashTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
+                    android:layout_marginTop="16dp"
                     android:text=""
-                    android:textColor="#FFFFFF"
+                    android:textColor="#F4F4F5"
                     android:textSize="20sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -106,7 +154,7 @@
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="3dp"
-            android:layout_alignParentTop="true"
+            android:layout_below="@id/toolbarLayout"
             android:max="100"
             android:progressTint="@color/themeColor"
             android:visibility="gone" />

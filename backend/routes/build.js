@@ -8,10 +8,25 @@ const QRCode = require('qrcode');
 const templateEngine = require('../services/templateEngine');
 const gradleBuilder = require('../services/gradleBuilder');
 const fastApkBuilder = require('../services/fastApkBuilder');
-const { SigningKey, getOrCreateDefaultSigningKey } = require('../services/apkSigningKey');
+const { getOrCreateDefaultSigningKey } = require('../services/apkSigningKey');
 const historyStore = require('../services/historyStore');
+const { assertSafeExternalUrl, createRateLimiter } = require('../utils/urlValidator');
 
 const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const buildLimiter = createRateLimiter({ windowMs: 60000, max: 20 });
+
+function isLocalHostHeader(hostHeader) {
+  const host = (hostHeader || '').split(':')[0].trim().toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '[::1]' ||
+    host === '::1' ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+  );
+}
 
 // In-memory job store (for polling Local Gradle builds)
 const jobs = {};
@@ -37,39 +52,43 @@ router.get('/engine-info', (req, res) => {
   });
 });
 
-// POST /api/signing-key/generate
-router.post('/signing-key/generate', (req, res) => {
+// GET /api/signing-key — Expose ONLY public certificate metadata (never private keys)
+router.get('/signing-key', (req, res) => {
   try {
-    const key = SigningKey.generate('LinkToApp');
-    res.json(key.toJSON());
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to generate signing key: ' + err.message });
-  }
-});
-
-// POST /api/signing-key/inspect
-router.post('/signing-key/inspect', (req, res) => {
-  try {
-    const { signingKey } = req.body || {};
-    const key = SigningKey.fromJSON(signingKey);
+    const key = getOrCreateDefaultSigningKey();
     res.json({
-      valid: true,
-      sha256: key.certificateSha256,
-      cert: key.certificateDer.toString('base64'),
+      certSha256: key.certificateSha256,
+      subjectDn: 'CN=LinkToApp',
+      algorithm: 'RSA-2048',
+      mode: 'server-managed',
     });
   } catch (err) {
-    res.status(400).json({ valid: false, error: err.message });
+    res.status(500).json({ error: 'Signing key unavailable: ' + err.message });
   }
 });
 
 // POST /api/build-instant — Atomic <1s pure-Node APK generation (Vercel & Local compatible)
-router.post('/build-instant', async (req, res) => {
+router.post('/build-instant', buildLimiter, async (req, res) => {
   const {
     url,
     appName,
     packageName,
+    description = '',
     iconUrl,
+    iconBgColor = null,
+    iconShape = 'rounded',
     themeColor,
+    statusBarColor = '',
+    navigationBarColor = '#0C0D10',
+    showToolbar = false,
+    showStatusBar = true,
+    showNavigationBar = true,
+    splashEnabled = true,
+    splashColor = '#0C0D10',
+    splashDuration = 450,
+    offlineHeading = '',
+    offlineDescription = '',
+    offlineRetryText = '',
     permissions,
     enableWidget = true,
     enablePullToRefresh = true,
@@ -77,39 +96,70 @@ router.post('/build-instant', async (req, res) => {
     enableDeepLinking = true,
     orientation = 'auto',
     darkMode = 'off',
+    backBehavior = 'history_exit',
     externalLinks = false,
+    allowedDomains = '',
     progressBar = true,
     offlinePage = true,
     keepScreenOn = false,
     pinchZoom = true,
     loadingColor = false,
     desktopMode = false,
+    javascriptEnabled = true,
+    domStorageEnabled = true,
+    cookiesEnabled = true,
+    fileUploadEnabled = true,
+    fileDownloadEnabled = true,
+    cacheMode = 'default',
     userAgent = '',
     versionName = '1.0.0',
-    signingKey = null,
+    versionCode = 1,
+    cloudflareCompat = true,
+    webNotifications = true,
   } = req.body || {};
 
   if (!url || !appName) {
     return res.status(400).json({ error: 'url and appName are required' });
   }
 
+  let safeUrl;
+  try {
+    safeUrl = (await assertSafeExternalUrl(url)).toString();
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+
   const jobId = uuidv4();
-  const logs = [`[${new Date().toLocaleTimeString()}] Instant Binary Engine started: ${appName}`];
+  const logs = [`[${new Date().toLocaleTimeString()}] Build started: ${appName} (${packageName || 'auto'})`];
   const appendLog = (line) => {
     if (line && line.trim()) logs.push(line.trim());
   };
 
   try {
-    appendLog(`[InstantBuilder] Downloading application launcher icon...`);
+    appendLog(`[assets] Fetching application launcher icon...`);
     const iconBuffer = await templateEngine.downloadIcon(iconUrl);
 
     const result = await fastApkBuilder.buildInstantApk(
       {
-        url,
+        url: safeUrl,
         appName,
         packageName,
+        description,
         themeColor,
         iconBuffer,
+        iconBgColor,
+        iconShape,
+        statusBarColor,
+        navigationBarColor,
+        showToolbar,
+        showStatusBar,
+        showNavigationBar,
+        splashEnabled,
+        splashColor,
+        splashDuration,
+        offlineHeading,
+        offlineDescription,
+        offlineRetryText,
         permissions,
         enableWidget,
         enablePullToRefresh,
@@ -117,25 +167,35 @@ router.post('/build-instant', async (req, res) => {
         enableDeepLinking,
         orientation,
         darkMode,
+        backBehavior,
         externalLinks,
+        allowedDomains,
         progressBar,
         offlinePage,
         keepScreenOn,
         pinchZoom,
         loadingColor,
         desktopMode,
+        javascriptEnabled,
+        domStorageEnabled,
+        cookiesEnabled,
+        fileUploadEnabled,
+        fileDownloadEnabled,
+        cacheMode,
         userAgent,
         versionName,
+        versionCode,
+        cloudflareCompat,
+        webNotifications,
       },
-      {
-        onLog: appendLog,
-        signingKeyJson: signingKey || null,
-      }
+      { onLog: appendLog }
     );
 
     const apkFilename = `${jobId}.apk`;
     const sizeInMb = (result.apkBuffer.length / (1024 * 1024)).toFixed(2) + ' MB';
     const apkName = `${result.appName.replace(/[^a-zA-Z0-9._-]/g, '_') || 'app'}.apk`;
+    const completedAt = new Date().toISOString();
+    const isLocalUrl = isLocalHostHeader(req.get('host'));
 
     let downloadUrl = null;
     let qrCodeDataUrl = null;
@@ -161,16 +221,22 @@ router.post('/build-instant', async (req, res) => {
           jobId,
           appName: result.appName,
           packageName: result.packageName,
-          url,
+          versionName: result.versionName,
+          versionCode: result.versionCode,
+          url: safeUrl,
           themeColor,
           apkName,
           downloadUrl,
           apkPath: finalApkPath,
           apkSize: sizeInMb,
           certSha256: result.certSha256,
+          signingVerified: true,
+          elapsedMs: result.elapsedMs,
+          logs,
           engine: 'instant',
           status: 'done',
           createdAt: Date.now(),
+          completedAt,
         });
       } catch (diskErr) {
         console.warn('Non-fatal disk save warning:', diskErr.message);
@@ -184,12 +250,17 @@ router.post('/build-instant', async (req, res) => {
       step: 'APK Ready for Installation!',
       appName: result.appName,
       packageName: result.packageName,
+      versionName: result.versionName,
+      versionCode: result.versionCode,
       apkName,
       apkSize: sizeInMb,
       elapsedMs: result.elapsedMs,
+      completedAt,
       certSha256: result.certSha256,
+      signingVerified: true,
       downloadUrl,
       qrCode: qrCodeDataUrl,
+      isLocalUrl,
       logs,
     };
 
@@ -213,13 +284,27 @@ router.post('/build-instant', async (req, res) => {
 });
 
 // POST /api/build — Async job endpoint (Local Gradle SDK or Instant fallback)
-router.post('/build', async (req, res) => {
+router.post('/build', buildLimiter, async (req, res) => {
   const {
     url,
     appName,
     packageName,
+    description = '',
     iconUrl,
+    iconBgColor = null,
+    iconShape = 'rounded',
     themeColor,
+    statusBarColor = '',
+    navigationBarColor = '#0C0D10',
+    showToolbar = false,
+    showStatusBar = true,
+    showNavigationBar = true,
+    splashEnabled = true,
+    splashColor = '#0C0D10',
+    splashDuration = 450,
+    offlineHeading = '',
+    offlineDescription = '',
+    offlineRetryText = '',
     permissions,
     enableWidget = true,
     enablePullToRefresh = true,
@@ -227,25 +312,45 @@ router.post('/build', async (req, res) => {
     enableDeepLinking = true,
     orientation = 'auto',
     darkMode = 'off',
+    backBehavior = 'history_exit',
     externalLinks = false,
+    allowedDomains = '',
     progressBar = true,
     offlinePage = true,
     keepScreenOn = false,
     pinchZoom = true,
     loadingColor = false,
     desktopMode = false,
+    javascriptEnabled = true,
+    domStorageEnabled = true,
+    cookiesEnabled = true,
+    fileUploadEnabled = true,
+    fileDownloadEnabled = true,
+    cacheMode = 'default',
     userAgent = '',
     versionName = '1.0.0',
-    buildType = 'debug',
+    versionCode = 1,
+    cloudflareCompat = true,
+    webNotifications = true,
+    buildType = 'release',
     engine = 'instant',
-    signingKey = null,
-  } = req.body;
+  } = req.body || {};
 
   if (!url || !appName) {
     return res.status(400).json({ error: 'url and appName are required' });
   }
 
+  let safeUrl;
+  try {
+    safeUrl = (await assertSafeExternalUrl(url)).toString();
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+
   const jobId = uuidv4();
+  const isLocalUrl = isLocalHostHeader(req.get('host'));
+  const origin = `${req.protocol}://${req.get('host')}`;
+
   jobs[jobId] = {
     jobId,
     status: 'queued',
@@ -257,17 +362,34 @@ router.post('/build', async (req, res) => {
     qrCode: null,
     error: null,
     createdAt: Date.now(),
-    config: { url, appName, packageName, themeColor, enableWidget, enablePullToRefresh, enableImmersiveMode, buildType, engine },
+    isLocalUrl,
+    versionName,
+    versionCode,
+    config: { url: safeUrl, appName, packageName, themeColor, enableWidget, enablePullToRefresh, enableImmersiveMode, buildType, engine },
   };
 
   res.json({ jobId, status: 'queued' });
 
   runBuild(jobId, {
-    url,
+    url: safeUrl,
     appName,
     packageName,
+    description,
     iconUrl,
+    iconBgColor,
+    iconShape,
     themeColor,
+    statusBarColor,
+    navigationBarColor,
+    showToolbar,
+    showStatusBar,
+    showNavigationBar,
+    splashEnabled,
+    splashColor,
+    splashDuration,
+    offlineHeading,
+    offlineDescription,
+    offlineRetryText,
     permissions,
     enableWidget,
     enablePullToRefresh,
@@ -275,18 +397,29 @@ router.post('/build', async (req, res) => {
     enableDeepLinking,
     orientation,
     darkMode,
+    backBehavior,
     externalLinks,
+    allowedDomains,
     progressBar,
     offlinePage,
     keepScreenOn,
     pinchZoom,
     loadingColor,
     desktopMode,
+    javascriptEnabled,
+    domStorageEnabled,
+    cookiesEnabled,
+    fileUploadEnabled,
+    fileDownloadEnabled,
+    cacheMode,
     userAgent,
     versionName,
+    versionCode,
+    cloudflareCompat,
+    webNotifications,
     buildType,
     engine,
-    signingKey,
+    origin,
   }).catch((err) => {
     console.error(`Build ${jobId} failed:`, err);
     jobs[jobId].status = 'failed';
@@ -335,10 +468,11 @@ async function runBuild(jobId, config) {
       setStep('Patching binary manifest, resources & v2 signature...', 55);
       const res = await fastApkBuilder.buildInstantApk(
         { ...config, iconBuffer },
-        { onLog: appendLog, signingKeyJson: config.signingKey || null }
+        { onLog: appendLog }
       );
       fs.writeFileSync(finalApkPath, res.apkBuffer);
       job.certSha256 = res.certSha256;
+      job.signingVerified = true;
     } else {
       setStep('Validating website availability & SSL...', 25);
       await templateEngine.validateUrl(config.url);
@@ -351,7 +485,7 @@ async function runBuild(jobId, config) {
 
       setStep('Compiling native APK with Android Gradle...', 65);
       const builtPath = await gradleBuilder.build(buildDir, jobId, {
-        buildType: config.buildType || 'debug',
+        buildType: config.buildType || 'release',
         onLog: appendLog,
       });
       fs.copyFileSync(builtPath, finalApkPath);
@@ -368,27 +502,33 @@ async function runBuild(jobId, config) {
 
     let qrCodeDataUrl = null;
     try {
-      qrCodeDataUrl = await QRCode.toDataURL(downloadUrl, {
+      const fullUrl = config.origin ? `${config.origin}${downloadUrl}` : downloadUrl;
+      qrCodeDataUrl = await QRCode.toDataURL(fullUrl, {
         width: 220,
         margin: 2,
         color: { dark: '#000000', light: '#ffffff' },
       });
     } catch { }
 
+    const completedAt = new Date().toISOString();
     job.status = 'done';
     job.step = 'APK Ready for Installation!';
     job.progress = 100;
     job.apkPath = finalApkPath;
     job.downloadUrl = downloadUrl;
-    job.apkName = `${(config.appName || 'app').replace(/[^a-zA-Z0-9]/g, '_')}.apk`;
+    job.apkName = `${(config.appName || 'app').replace(/[^a-zA-Z0-9._-]/g, '_')}.apk`;
     job.apkSize = sizeInMb;
     job.qrCode = qrCodeDataUrl;
+    job.completedAt = completedAt;
+    job.elapsedMs = Date.now() - job.createdAt;
     appendLog(`[${new Date().toLocaleTimeString()}] Build successful! APK size: ${sizeInMb}`);
 
     historyStore.addBuild({
       jobId,
       appName: config.appName,
       packageName: config.packageName,
+      versionName: config.versionName,
+      versionCode: config.versionCode,
       url: config.url,
       themeColor: config.themeColor,
       apkName: job.apkName,
@@ -396,26 +536,35 @@ async function runBuild(jobId, config) {
       apkPath: finalApkPath,
       apkSize: sizeInMb,
       certSha256: job.certSha256,
+      signingVerified: !!job.signingVerified,
+      elapsedMs: job.elapsedMs,
+      logs: job.logs,
       engine: config.engine || 'instant',
       status: 'done',
-      createdAt: Date.now(),
+      createdAt: job.createdAt,
+      completedAt,
     });
   } catch (err) {
     console.error(`[${jobId}] Build failed:`, err.message);
     job.status = 'failed';
     job.error = err.message;
     job.step = 'Build failed: ' + err.message;
+    job.completedAt = new Date().toISOString();
     appendLog(`[BUILD FAILED] ${err.message}`);
 
     historyStore.addBuild({
       jobId,
       appName: config.appName,
       packageName: config.packageName,
+      versionName: config.versionName,
+      versionCode: config.versionCode,
       url: config.url,
       themeColor: config.themeColor,
+      logs: job.logs,
       status: 'failed',
       error: err.message,
-      createdAt: Date.now(),
+      createdAt: job.createdAt,
+      completedAt: job.completedAt,
     });
   }
 }
